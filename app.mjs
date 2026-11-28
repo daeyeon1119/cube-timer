@@ -304,7 +304,7 @@ function paintIdle() {
   const record = finishedRecordId ? records.findLast((item) => item.id === finishedRecordId) : null;
   const result = record ? resultOf(record) : 0;
   timerText(formatTime(result));
-  timerState('', scramble ? '눌러서 15초 인스펙션 시작' : '스크램블 준비 중', result === Infinity ? 'dnf' : '');
+  timerState('', scramble ? '15초 인스펙션 시작' : '스크램블 준비 중', result === Infinity ? 'dnf' : '');
 }
 
 let audio;
