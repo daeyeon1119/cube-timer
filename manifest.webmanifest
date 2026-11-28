@@ -1,0 +1,17 @@
+{
+  "id": "/cube-timer/",
+  "name": "큐브 타이머",
+  "short_name": "큐브 타이머",
+  "description": "3×3×3 큐브 타이머, 인스펙션, 연습 기록과 통계",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#141614",
+  "theme_color": "#141614",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,0 +1,42 @@
+const scope = self.registration.scope;
+const cachePrefix = `cube-timer-shell:${scope}:`;
+const cacheName = `${cachePrefix}v1`;
+const assets = [
+  './', './index.html', './styles.css', './app.mjs', './model.mjs', './chart.mjs',
+  './scramble-worker.js', './vendor/lib/cube.js', './vendor/lib/solve.js',
+  './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable.png',
+  './apple-touch-icon.png', './inspection-8.wav', './inspection-12.wav',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll(assets)));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(Promise.all([
+    caches.keys().then((keys) => Promise.all(
+      keys.filter((key) => key.startsWith(cachePrefix) && key !== cacheName)
+        .map((key) => caches.delete(key)),
+    )),
+    self.clients.claim(),
+  ]));
+});
+
+const appAssets = new Set(assets.map((path) => new URL(path, scope).href));
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  if (request.method !== 'GET' || !appAssets.has(request.url)) return;
+  event.respondWith(loadAsset(request));
+});
+
+async function loadAsset(request) {
+  const response = await fetch(request).catch(() => null);
+  const cache = await caches.open(cacheName).catch(() => null);
+  if (response) {
+    if (cache && response.ok && !response.redirected) {
+      await cache.put(request, response.clone()).catch(() => {});
+    }
+    return response;
+  }
+  return (await cache?.match(request)) || Response.error();
+}
