@@ -210,8 +210,8 @@ let inspectionTiming = 'ok';
 let warning = 0;
 let raf = 0;
 let finishedRecordId = null;
-let scramble = '';
-let queuedScramble = '';
+let scramble = null;
+let queuedScramble = null;
 let worker;
 let requestingScramble = false;
 let scrambleError = false;
@@ -233,10 +233,40 @@ function syncControls() {
   surface.setAttribute('aria-disabled', String(!scramble && !active));
 }
 
+function paintScrambleNet(facelets) {
+  const preview = $('scramble-preview');
+  if (!facelets) {
+    preview.hidden = true;
+    return;
+  }
+  const canvas = $('scramble-net');
+  const context = canvas.getContext('2d');
+  preview.hidden = !context;
+  if (!context) return;
+
+  // Cube.js supplies faces in U, R, F, D, L, B order.
+  const positions = [[1, 0], [2, 1], [1, 1], [1, 2], [0, 1], [3, 1]];
+  const colors = { U: '#fafaf6', R: '#c33d37', F: '#288555', D: '#efc238', L: '#e57234', B: '#396ac1' };
+  const facePitch = canvas.width / 4;
+  const stickerPitch = 14;
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.strokeStyle = '#30352f80';
+  positions.forEach(([column, row], face) => {
+    for (let sticker = 0; sticker < 9; sticker += 1) {
+      const x = 3 + column * facePitch + (sticker % 3) * stickerPitch;
+      const y = 3 + row * facePitch + Math.floor(sticker / 3) * stickerPitch;
+      context.fillStyle = colors[facelets[face * 9 + sticker]];
+      context.fillRect(x, y, 13, 13);
+      context.strokeRect(x + .5, y + .5, 12, 12);
+    }
+  });
+}
+
 function paintScramble() {
   const value = $('scramble');
   value.classList.toggle('is-message', !scramble);
-  value.textContent = scramble || (scrambleError ? '스크램블 생성에 실패했어요. 새 스크램블을 눌러 다시 시도하세요.' : '스크램블 생성 중…');
+  value.textContent = scramble?.notation || (scrambleError ? '스크램블 생성 실패. 다시 섞기를 눌러 주세요.' : '스크램블 생성 중');
+  paintScrambleNet(scramble?.facelets);
   syncControls();
   if (phase === 'idle') paintIdle();
 }
@@ -245,17 +275,20 @@ function requestScramble() {
   if (requestingScramble || queuedScramble) return;
   try {
     if (!worker) {
-      worker = new Worker(new URL('./scramble-worker.js', import.meta.url));
+      worker = new Worker(new URL('./scramble-worker.js?v=6', import.meta.url));
       worker.addEventListener('message', ({ data }) => {
         requestingScramble = false;
         if (data.error) {
           failScramble();
-        } else if (!scramble) {
-          scramble = data.scramble;
+          return;
+        }
+        const next = { notation: data.scramble, facelets: data.facelets };
+        if (!scramble) {
+          scramble = next;
           paintScramble();
           requestScramble();
         } else {
-          queuedScramble = data.scramble;
+          queuedScramble = next;
         }
       });
       worker.addEventListener('error', failScramble);
@@ -278,7 +311,7 @@ function failScramble() {
 function nextScramble() {
   scrambleError = false;
   scramble = queuedScramble;
-  queuedScramble = '';
+  queuedScramble = null;
   paintScramble();
   requestScramble();
 }
@@ -413,7 +446,7 @@ function finishAttempt(centiseconds, inspection, penalty = 'ok') {
     mode,
     round: null,
     date: new Date().toISOString(),
-    scramble,
+    scramble: scramble.notation,
     centiseconds,
     inspection,
     penalty,

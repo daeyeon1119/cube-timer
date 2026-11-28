@@ -61,10 +61,11 @@ self.addEventListener('message', () => {
       cube = randomState();
     } while (easyStates.has(cube.asString()));
     const scramble = Cube.inverse(cube.solve(26));
-    if (!scramble || new Cube().move(scramble).asString() !== cube.asString()) {
+    const facelets = cube.asString();
+    if (!scramble || new Cube().move(scramble).asString() !== facelets) {
       throw new Error('Invalid scramble');
     }
-    self.postMessage({ scramble });
+    self.postMessage({ scramble, facelets });
   } catch {
     self.postMessage({ error: true });
   }

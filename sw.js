@@ -1,10 +1,9 @@
 const scope = self.registration.scope;
 const cachePrefix = `cube-timer-shell:${scope}:`;
-const cacheName = `${cachePrefix}v5`;
+const cacheName = `${cachePrefix}v6`;
 const assets = [
-  './', './index.html', './styles.css?v=5', './app.mjs?v=5', './model.mjs', './chart.mjs?v=3',
-  './fonts/barlow-semi-condensed-600.woff2',
-  './scramble-worker.js', './vendor/lib/cube.js', './vendor/lib/solve.js',
+  './', './index.html', './styles.css?v=6', './app.mjs?v=6', './model.mjs', './chart.mjs?v=3',
+  './scramble-worker.js?v=6', './vendor/lib/cube.js', './vendor/lib/solve.js',
   './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable.png',
   './apple-touch-icon.png', './inspection-8.wav', './inspection-12.wav',
 ];
