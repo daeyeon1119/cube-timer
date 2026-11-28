@@ -1,5 +1,5 @@
 import { currentRound, formatTime, inspectionPenalty, modes, penaltySeconds, resultOf, solveLimit, summarize, trimmedAverage } from './model.mjs';
-import { drawChart } from './chart.mjs';
+import { drawChart } from './chart.mjs?v=2';
 
 const $ = (id) => document.getElementById(id);
 const modeButtons = [...document.querySelectorAll('[data-mode]')];
@@ -88,14 +88,6 @@ function element(tag, className, value) {
   return node;
 }
 
-function emptyState(title, message, symbol = '◴') {
-  const node = element('div', 'empty');
-  const mark = element('span', 'empty-symbol', symbol);
-  mark.setAttribute('aria-hidden', 'true');
-  node.append(mark, element('strong', '', title), element('p', '', message));
-  return node;
-}
-
 function timeNode(record) {
   const value = resultOf(record);
   const extra = penaltySeconds(record);
@@ -107,18 +99,18 @@ function timeNode(record) {
 }
 
 function metrics(container, values) {
-  const cards = values.map(([label, value]) => {
-    const card = element('div', 'card metric');
-    card.append(element('p', 'metric-label', label), element('p', 'metric-value', value));
-    return card;
+  const items = values.map(([label, value]) => {
+    const item = element('div', 'metric');
+    item.append(element('dt', 'metric-label', label), element('dd', 'metric-value', value));
+    return item;
   });
-  container.replaceChildren(...cards);
+  container.replaceChildren(...items);
 }
 
 function renderTimerRecords() {
   const recent = $('recent');
   if (!records.length) {
-    recent.replaceChildren(emptyState('아직 기록이 없어요', '첫 연습을 마치면 여기에 기록이 표시돼요.'));
+    recent.replaceChildren(element('p', 'empty', '아직 기록이 없습니다.'));
   } else {
     const list = element('ol', 'recent-list');
     records.slice(-6).reverse().forEach((record, index) => {
@@ -144,17 +136,17 @@ function renderTimerRecords() {
 
 function renderRound() {
   const { label, size } = modes[mode];
-  const group = size > 0 ? currentRound(records, mode) : [];
+  $('round-bar').hidden = size === 0;
+  if (!size) return;
+  const group = currentRound(records, mode);
   const nextGroup = phase !== 'idle' && group.length >= size;
   const shown = nextGroup ? [] : group;
-  $('round-label').textContent = size > 0 ? `${label} · ${shown.length}/${size}` : label;
+  $('round-label').textContent = `${label} · ${shown.length}/${size}`;
   $('round-dots').replaceChildren(...Array.from({ length: size }, (_, index) => {
     const value = shown[index] && resultOf(shown[index]);
     return element('i', value === Infinity ? 'failed' : index < shown.length ? 'done' : '');
   }));
-  if (!size) {
-    $('round-result').textContent = '횟수 제한 없음';
-  } else if (shown.length === size) {
+  if (shown.length === size) {
     const values = shown.map(resultOf);
     $('round-result').textContent = `세트 완료 · ${formatTime(size === 1 ? values[0] : trimmedAverage(values))}`;
   } else {
@@ -168,7 +160,7 @@ function renderHistory() {
   $('history-count').textContent = `전체 ${visible.length}회`;
   $('show-more').hidden = historyLimit >= visible.length;
   if (!visible.length) {
-    history.replaceChildren(emptyState('표시할 기록이 없어요', '타이머에서 연습을 마치면 기록이 자동으로 저장돼요.'));
+    history.replaceChildren(element('p', 'empty', '이 모드에 저장된 기록이 없습니다.'));
     return;
   }
   const table = element('table', 'history-table');
@@ -186,7 +178,7 @@ function renderHistory() {
     row.insertCell().append(timeNode(record));
     row.insertCell().textContent = modes[record.mode].label;
     row.insertCell().textContent = dateFormat.format(new Date(record.date));
-    const button = element('button', 'button button-quiet table-detail', '보기');
+    const button = element('button', 'button table-detail', '보기');
     button.type = 'button';
     button.dataset.record = record.id;
     button.setAttribute('aria-label', `${visible.length - index}번째 기록 보기`);
@@ -314,12 +306,13 @@ function nextScramble() {
   requestScramble();
 }
 
-function timerText(value, unit) {
+function timerText(value) {
   const [whole, fraction] = value.split('.');
   if (displayWhole.data !== whole) displayWhole.data = whole;
   const decimal = fraction === undefined ? '' : `.${fraction}`;
   if (displayDecimal.textContent !== decimal) displayDecimal.textContent = decimal;
   $('time').dataset.long = String(value.length > 5);
+  const unit = value === 'DNF' ? '' : '초';
   if ($('timer-unit').textContent !== unit) $('timer-unit').textContent = unit;
 }
 
@@ -333,7 +326,7 @@ function timerState(status, instruction, tone) {
 }
 
 function paintIdle() {
-  timerText(formatTime(finishedResult ?? 0), 'SECONDS');
+  timerText(formatTime(finishedResult ?? 0));
   const status = finishedResult === Infinity ? 'DNF' : finishedResult === null ? '대기 중' : '측정 완료';
   timerState(status, scramble ? '눌러서 15초 인스펙션 시작' : '스크램블을 기다리는 중', finishedResult === Infinity ? 'dnf' : '');
 }
@@ -387,7 +380,7 @@ function inspectionFrame(now) {
   const call = elapsed >= 12000 ? 12 : elapsed >= 8000 ? 8 : 0;
   if (call > warning) warning = call;
   const ready = press && now - press.started >= holdMilliseconds;
-  timerText(timing === 'plus2' ? '+2' : String(Math.ceil(15 - elapsed / 1000)), 'INSPECTION');
+  timerText(timing === 'plus2' ? '+2' : String(Math.ceil(15 - elapsed / 1000)));
   const status = timing === 'plus2' ? '+2초 · 17초에 DNF' : ready ? '시작 준비' : warning ? `${warning}초 경과` : '인스펙션';
   timerState(status, ready ? '떼면 측정 시작' : '길게 눌렀다가 떼어 측정 시작',
     ready ? 'ready' : timing === 'plus2' ? 'warning' : press ? 'holding' : '');
@@ -402,7 +395,7 @@ function frame(now) {
       finishAttempt(solveLimit, inspectionTiming);
       return;
     }
-    timerText(formatTime(centiseconds), 'SECONDS');
+    timerText(formatTime(centiseconds));
     raf = requestAnimationFrame(frame);
   }
 }
