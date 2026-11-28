@@ -1,4 +1,12 @@
 export function drawChart(canvas, empty, times, averages, startIndex) {
+  const valid = [...times, ...averages].filter(Number.isFinite);
+  empty.hidden = valid.length > 0;
+  canvas.hidden = !valid.length;
+  if (!valid.length) {
+    empty.textContent = times.length ? '이 범위에 완주 기록이 없습니다.' : '완주 기록이 없습니다.';
+    return;
+  }
+
   const context = canvas.getContext('2d');
   if (!context) return;
   const { width, height } = canvas.getBoundingClientRect();
@@ -7,14 +15,6 @@ export function drawChart(canvas, empty, times, averages, startIndex) {
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
   context.scale(scale, scale);
-  const valid = [...times, ...averages].filter(Number.isFinite);
-  empty.hidden = valid.length > 0;
-  if (!valid.length) {
-    empty.textContent = times.length ? '이 범위에 완주 기록이 없습니다.' : '완주 기록이 없습니다.';
-    canvas.setAttribute('aria-label', empty.textContent);
-    return;
-  }
-
   const min = valid.reduce((bound, time) => Math.min(bound, time), Infinity) / 100;
   const max = valid.reduce((bound, time) => Math.max(bound, time), -Infinity) / 100;
   const padding = Math.max((max - min) * .12, .55);

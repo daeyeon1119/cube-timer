@@ -1,5 +1,5 @@
 import { currentRound, formatTime, inspectionPenalty, modes, penaltySeconds, resultOf, solveLimit, summarize, trimmedAverage } from './model.mjs';
-import { drawChart } from './chart.mjs?v=2';
+import { drawChart } from './chart.mjs?v=3';
 
 const $ = (id) => document.getElementById(id);
 const modeButtons = [...document.querySelectorAll('[data-mode]')];
@@ -98,75 +98,44 @@ function timeNode(record) {
   return node;
 }
 
-function metrics(container, values) {
-  const items = values.map(([label, value]) => {
-    const item = element('div', 'metric');
-    item.append(element('dt', 'metric-label', label), element('dd', 'metric-value', value));
-    return item;
-  });
-  container.replaceChildren(...items);
-}
-
 function renderTimerRecords() {
-  const recent = $('recent');
-  if (!records.length) {
-    recent.replaceChildren(element('p', 'empty', '아직 기록이 없습니다.'));
-  } else {
-    const list = element('ol', 'recent-list');
-    records.slice(-6).reverse().forEach((record, index) => {
-      const item = element('li');
-      const button = element('button', 'record-button');
-      button.type = 'button';
-      button.dataset.record = record.id;
-      button.append(element('span', 'record-title', `#${records.length - index} · ${modes[record.mode].label}`), timeNode(record));
-      item.append(button);
-      list.append(item);
-    });
-    recent.replaceChildren(list);
+  const lastRecord = $('last-record');
+  const recent = records.at(-1);
+  lastRecord.hidden = !recent;
+  if (recent) {
+    lastRecord.dataset.record = recent.id;
+    lastRecord.replaceChildren(element('span', '', '직전 기록'), timeNode(recent));
   }
-  const data = summarize(records);
-  metrics($('overview'), [
-    ['최고 싱글', formatTime(data.best)],
-    ['최근 Ao5', formatTime(data.latest5)],
-    ['최근 Ao12', formatTime(data.latest12)],
-    ['전체 시도', `${data.count}회`],
-  ]);
   renderRound();
+  if (phase === 'idle') paintIdle();
 }
 
 function renderRound() {
-  const { label, size } = modes[mode];
-  $('round-bar').hidden = size === 0;
-  if (!size) return;
+  const { size } = modes[mode];
+  $('round-bar').hidden = size < 2;
+  if (size < 2) return;
   const group = currentRound(records, mode);
   const nextGroup = phase !== 'idle' && group.length >= size;
   const shown = nextGroup ? [] : group;
-  $('round-label').textContent = `${label} · ${shown.length}/${size}`;
-  $('round-dots').replaceChildren(...Array.from({ length: size }, (_, index) => {
-    const value = shown[index] && resultOf(shown[index]);
-    return element('i', value === Infinity ? 'failed' : index < shown.length ? 'done' : '');
-  }));
-  if (shown.length === size) {
-    const values = shown.map(resultOf);
-    $('round-result').textContent = `세트 완료 · ${formatTime(size === 1 ? values[0] : trimmedAverage(values))}`;
-  } else {
-    $('round-result').textContent = `${size - shown.length}회 남음`;
-  }
+  $('round-label').textContent = `세트 ${shown.length}/${size}`;
+  $('round-result').textContent = shown.length === size
+    ? `Ao${size} ${formatTime(trimmedAverage(shown.map(resultOf)))}` : '';
 }
 
 function renderHistory() {
   const visible = filteredRecords($('history-mode').value);
   const history = $('history');
-  $('history-count').textContent = `전체 ${visible.length}회`;
+  $('history-count').hidden = visible.length === 0;
+  $('history-count').textContent = `${visible.length}회`;
   $('show-more').hidden = historyLimit >= visible.length;
   if (!visible.length) {
-    history.replaceChildren(element('p', 'empty', '이 모드에 저장된 기록이 없습니다.'));
+    history.replaceChildren(element('p', 'empty', records.length ? '이 모드에 기록이 없습니다.' : '저장된 기록이 없습니다.'));
     return;
   }
   const table = element('table', 'history-table');
   table.setAttribute('aria-label', '저장된 연습 기록');
   const head = table.createTHead().insertRow();
-  ['#', '시간', '모드', '연습 일시', '상세'].forEach((title) => {
+  ['#', '시간', '모드', '일시'].forEach((title) => {
     const column = element('th', '', title);
     column.scope = 'col';
     head.append(column);
@@ -175,35 +144,41 @@ function renderHistory() {
   visible.slice(-historyLimit).reverse().forEach((record, index) => {
     const row = body.insertRow();
     row.insertCell().textContent = visible.length - index;
-    row.insertCell().append(timeNode(record));
-    row.insertCell().textContent = modes[record.mode].label;
-    row.insertCell().textContent = dateFormat.format(new Date(record.date));
-    const button = element('button', 'button table-detail', '보기');
+    const button = element('button', 'button time-link');
     button.type = 'button';
     button.dataset.record = record.id;
-    button.setAttribute('aria-label', `${visible.length - index}번째 기록 보기`);
+    const result = timeNode(record);
+    button.append(result);
+    button.setAttribute('aria-label', `${visible.length - index}번째 기록 ${result.textContent} 상세 보기`);
     row.insertCell().append(button);
+    row.insertCell().textContent = modes[record.mode].label;
+    row.insertCell().textContent = dateFormat.format(new Date(record.date));
   });
   history.replaceChildren(table);
 }
 
 function renderStats() {
   stats = summarize(filteredRecords($('stats-mode').value));
-  metrics($('stats-metrics'), [
-    ['최고 싱글', formatTime(stats.best)],
-    ['완주 평균', formatTime(stats.mean)],
-    ['최고 Ao5', formatTime(stats.best5)],
-    ['최고 Ao12', formatTime(stats.best12)],
-  ]);
+  $('stat-details').hidden = stats.count === 0;
+  const comparisons = [
+    ['싱글', stats.times.at(-1), stats.best],
+    ['Ao5', stats.latest5, stats.best5],
+    ['Ao12', stats.latest12, stats.best12],
+  ];
+  $('comparison').replaceChildren(...comparisons.map(([label, latest, best]) => {
+    const row = element('tr');
+    const title = element('th', '', label);
+    title.scope = 'row';
+    row.append(title, element('td', '', formatTime(latest)), element('td', '', formatTime(best)));
+    return row;
+  }));
   const values = [
+    ['완주 평균', formatTime(stats.mean)],
     ['중앙값', formatTime(stats.median)],
     ['표준편차', stats.deviation === null ? '—' : `${(stats.deviation / 100).toFixed(2)}초`],
-    ['최근 Ao5', formatTime(stats.latest5)],
-    ['최근 Ao12', formatTime(stats.latest12)],
-    ['완주', `${stats.count - stats.dnf}회`],
+    ['완주', `${stats.count - stats.dnf}/${stats.count}`],
     ['DNF', `${stats.dnf}회`],
     ['완주율', stats.count ? `${((1 - stats.dnf / stats.count) * 100).toFixed(1)}%` : '—'],
-    ['전체 시도', `${stats.count}회`],
   ];
   $('analysis').replaceChildren(...values.map(([label, value]) => {
     const item = element('div');
@@ -218,6 +193,7 @@ function paintChart() {
   const count = Number($('chart-range').value) || stats.count;
   const start = Math.max(0, stats.count - count);
   drawChart($('chart'), $('chart-empty'), stats.times.slice(start), stats.ao5.slice(start), start);
+  $('chart-legend').hidden = $('chart').hidden;
 }
 
 function renderRecords() {
@@ -233,7 +209,7 @@ let solveStarted = 0;
 let inspectionTiming = 'ok';
 let warning = 0;
 let raf = 0;
-let finishedResult = null;
+let finishedRecordId = null;
 let scramble = '';
 let queuedScramble = '';
 let worker;
@@ -253,6 +229,7 @@ function syncControls() {
   });
   $('next-scramble').disabled = active;
   $('install').disabled = active;
+  $('last-record').disabled = active;
   surface.setAttribute('aria-disabled', String(!scramble && !active));
 }
 
@@ -312,8 +289,8 @@ function timerText(value) {
   const decimal = fraction === undefined ? '' : `.${fraction}`;
   if (displayDecimal.textContent !== decimal) displayDecimal.textContent = decimal;
   $('time').dataset.long = String(value.length > 5);
-  const unit = value === 'DNF' ? '' : '초';
-  if ($('timer-unit').textContent !== unit) $('timer-unit').textContent = unit;
+  const showUnit = phase === 'inspection';
+  if ($('timer-unit').hidden === showUnit) $('timer-unit').hidden = !showUnit;
 }
 
 function timerState(status, instruction, tone) {
@@ -326,9 +303,10 @@ function timerState(status, instruction, tone) {
 }
 
 function paintIdle() {
-  timerText(formatTime(finishedResult ?? 0));
-  const status = finishedResult === Infinity ? 'DNF' : finishedResult === null ? '대기 중' : '측정 완료';
-  timerState(status, scramble ? '눌러서 15초 인스펙션 시작' : '스크램블을 기다리는 중', finishedResult === Infinity ? 'dnf' : '');
+  const record = finishedRecordId ? records.findLast((item) => item.id === finishedRecordId) : null;
+  const result = record ? resultOf(record) : 0;
+  timerText(formatTime(result));
+  timerState('', scramble ? '눌러서 15초 인스펙션 시작' : '스크램블 준비 중', result === Infinity ? 'dnf' : '');
 }
 
 let audio;
@@ -448,12 +426,14 @@ function finishAttempt(centiseconds, inspection, penalty = 'ok') {
     record.round = group.length > 0 && group.length < size ? group[0].round : record.id;
     return [...latest, record];
   });
-  finishedResult = resultOf(record);
+  finishedRecordId = record.id;
+  const result = resultOf(record);
   nextScramble();
   const detail = inspection === 'dnf' ? '인스펙션 17초 경과 · DNF 저장'
-    : finishedResult === Infinity && penalty !== 'dnf' ? '10분 제한 도달 · DNF 저장'
-      : `${formatTime(finishedResult)} 기록 저장${inspection === 'plus2' ? ' · 인스펙션 +2초' : ''}`;
-  notifySave(detail);
+    : result === Infinity && penalty !== 'dnf' ? '10분 제한 도달 · DNF 저장'
+      : `${formatTime(result)} 기록 저장${inspection === 'plus2' ? ' · 인스펙션 +2초' : ''}`;
+  if (hasUnsavedRecords) notifySave(detail);
+  else $('solve-announcement').textContent = detail;
 }
 
 function pressDown(input) {
@@ -545,7 +525,7 @@ modeButtons.forEach((button) => button.addEventListener('click', () => {
   renderRound();
 }));
 $('next-scramble').addEventListener('click', () => {
-  finishedResult = null;
+  finishedRecordId = null;
   nextScramble();
 });
 $('history-mode').addEventListener('change', () => {

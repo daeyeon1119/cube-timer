@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f5f3ed">
+  <meta name="theme-color" content="#f7f8f7">
   <meta name="description" content="3×3×3 큐브 스크램블, 타이머, 연습 기록과 통계.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -11,84 +11,65 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-  <link rel="stylesheet" href="./styles.css?v=2">
-  <script type="module" src="./app.mjs?v=2"></script>
+  <link rel="stylesheet" href="./styles.css?v=3">
+  <script type="module" src="./app.mjs?v=3"></script>
 </head>
 <body>
   <header class="site-header">
     <div class="header-inner">
-      <a class="brand" href="#timer" aria-label="큐브 타이머 홈">
-        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-        <span>큐브 타이머</span>
-      </a>
+      <a class="brand" href="#timer" aria-label="큐브 타이머 홈">큐브 타이머</a>
       <nav class="navigation" aria-label="주 메뉴">
         <a href="#timer" data-page="timer" aria-current="page">타이머</a>
         <a href="#history" data-page="history">기록</a>
         <a href="#stats" data-page="stats">통계</a>
       </nav>
-      <button class="button install-button" id="install" type="button">앱 설치 <span aria-hidden="true">↓</span></button>
+      <button class="button install-button" id="install" type="button">앱 설치</button>
     </div>
   </header>
 
   <main class="shell">
     <section id="view-timer" class="view" aria-labelledby="timer-title">
       <h1 class="visually-hidden" id="timer-title">연습 타이머</h1>
-      <div class="timer-grid">
-        <div class="timer-column">
-          <div class="mode-selector" id="modes" role="group" aria-label="연습 모드">
-            <button type="button" data-mode="practice" aria-pressed="true">일반 연습</button>
-            <button type="button" data-mode="single" aria-pressed="false">싱글</button>
-            <button type="button" data-mode="ao5" aria-pressed="false">5회</button>
-            <button type="button" data-mode="ao12" aria-pressed="false">12회</button>
-          </div>
-          <section class="scramble-section" aria-labelledby="scramble-title">
-            <div class="section-head">
-              <h2 id="scramble-title"><span class="puzzle-label">3×3×3</span> 스크램블</h2>
-              <button class="button" id="next-scramble" type="button">새 스크램블 <span aria-hidden="true">↻</span></button>
-            </div>
-            <p id="scramble" class="scramble" aria-live="polite"></p>
-          </section>
-
-          <button class="timer-surface" id="timer-surface" type="button" aria-label="타이머. 눌러서 인스펙션 시작">
-            <span class="timer-meta">
-              <span class="timer-status"><span class="status-dot" aria-hidden="true"></span><span id="timer-status" role="status">대기 중</span></span>
-              <span class="timer-unit" id="timer-unit">초</span>
-            </span>
-            <span class="timer-value" id="time">0<span class="decimal">.00</span></span>
-            <span class="timer-instruction"><kbd>Space</kbd><span id="timer-instruction">눌러서 15초 인스펙션 시작</span></span>
-          </button>
-
-          <div class="round-bar" id="round-bar" hidden>
-            <span id="round-label"></span>
-            <div class="round-dots" id="round-dots" aria-hidden="true"></div>
-            <span id="round-result"></span>
-          </div>
-        </div>
-
-        <section class="recent-section" aria-labelledby="recent-title">
-          <div class="section-head ruled-head">
-            <h2 id="recent-title">최근 기록</h2>
-            <a class="text-link" href="#history">전체 기록 <span aria-hidden="true">→</span></a>
-          </div>
-          <div id="recent"></div>
-        </section>
+      <div class="mode-selector" id="modes" role="group" aria-label="연습 모드">
+        <button type="button" data-mode="practice" aria-pressed="true">일반 연습</button>
+        <button type="button" data-mode="single" aria-pressed="false">싱글</button>
+        <button type="button" data-mode="ao5" aria-pressed="false">5회</button>
+        <button type="button" data-mode="ao12" aria-pressed="false">12회</button>
       </div>
-
-      <section class="overview" aria-labelledby="overview-title">
-        <h2 class="visually-hidden" id="overview-title">기록 요약</h2>
-        <dl class="metrics" id="overview"></dl>
+      <section class="scramble-section" aria-labelledby="scramble-title">
+        <div class="section-head">
+          <h2 id="scramble-title">3×3×3 스크램블</h2>
+          <button class="button text-button" id="next-scramble" type="button">다시 섞기</button>
+        </div>
+        <p id="scramble" class="scramble" aria-live="polite"></p>
       </section>
+
+      <button class="timer-surface" id="timer-surface" type="button" aria-label="타이머. 눌러서 인스펙션 시작">
+        <span class="timer-status" id="timer-status" role="status"></span>
+        <span class="timer-display">
+          <span class="timer-value" id="time">0<span class="decimal">.00</span></span>
+          <span class="timer-unit" id="timer-unit" hidden>초</span>
+        </span>
+        <span class="timer-instruction"><kbd>Space</kbd><span id="timer-instruction">15초 인스펙션 시작</span></span>
+      </button>
+
+      <div class="timer-context">
+        <div class="round-bar" id="round-bar" hidden>
+          <span id="round-label"></span>
+          <span id="round-result"></span>
+        </div>
+        <button class="button last-record" id="last-record" type="button" hidden></button>
+      </div>
+      <p class="visually-hidden" id="solve-announcement" role="status"></p>
     </section>
 
     <section id="view-history" class="view" aria-labelledby="history-title" hidden>
       <div class="page-head">
-        <h1 id="history-title">연습 기록</h1>
-        <label class="select-label">연습 모드 <select id="history-mode"></select></label>
+        <h1 id="history-title">기록</h1>
+        <select id="history-mode" aria-label="연습 모드"></select>
       </div>
       <section class="data-section" aria-label="연습 기록 목록">
-        <div class="section-head ruled-head">
-          <h2 id="history-count">전체 0회</h2>
-        </div>
+        <p class="history-count" id="history-count" hidden></p>
         <div id="history"></div>
         <button class="button more-button" id="show-more" type="button" hidden>기록 더 보기</button>
       </section>
@@ -96,34 +77,38 @@
 
     <section id="view-stats" class="view" aria-labelledby="stats-title" hidden>
       <div class="page-head">
-        <h1 id="stats-title">연습 통계</h1>
-        <label class="select-label">연습 모드 <select id="stats-mode"></select></label>
+        <h1 id="stats-title">통계</h1>
+        <select id="stats-mode" aria-label="연습 모드"></select>
       </div>
-      <dl class="metrics stats-metrics" id="stats-metrics"></dl>
       <section class="chart-section" aria-labelledby="chart-title">
         <div class="section-head chart-head">
-          <div>
-            <h2 id="chart-title">기록 추이</h2>
-            <div class="chart-legend"><span><i></i> 싱글</span><span><i></i> 이동 Ao5</span></div>
-          </div>
-          <label class="select-label">범위
-            <select id="chart-range">
-              <option value="25">최근 25회</option>
-              <option value="50">최근 50회</option>
-              <option value="100">최근 100회</option>
-              <option value="all">전체</option>
-            </select>
-          </label>
+          <h2 id="chart-title">기록 추이</h2>
+          <select id="chart-range" aria-label="그래프 범위">
+            <option value="25">최근 25회</option>
+            <option value="50">최근 50회</option>
+            <option value="100">최근 100회</option>
+            <option value="all">전체</option>
+          </select>
         </div>
         <div class="chart-wrap" id="chart-wrap">
           <canvas id="chart" role="img" aria-label="연습 기록 그래프"></canvas>
-          <div class="empty chart-empty" id="chart-empty" hidden></div>
+          <p class="empty" id="chart-empty" hidden></p>
         </div>
+        <div class="chart-legend" id="chart-legend" hidden><span><i></i> 싱글</span><span><i></i> 이동 Ao5</span></div>
       </section>
-      <section class="analysis-section" aria-labelledby="analysis-title">
-        <div class="section-head ruled-head"><h2 id="analysis-title">기록 분석</h2></div>
-        <dl class="analysis-grid" id="analysis"></dl>
-        <p class="analysis-note">평균과 표준편차는 완주 기록으로 계산합니다. Ao5와 Ao12는 연속 기록에서 최상·최하 기록을 하나씩 제외합니다. DNF가 두 개 이상이면 해당 평균도 DNF입니다.</p>
+      <section class="analysis-section" id="stat-details" aria-labelledby="analysis-title" hidden>
+        <h2 class="visually-hidden" id="analysis-title">기록 분석</h2>
+        <div class="stat-tables">
+          <table class="comparison-table" aria-label="최근 기록과 최고 기록 비교">
+            <thead><tr><th scope="col">시간</th><th scope="col">최근</th><th scope="col">최고</th></tr></thead>
+            <tbody id="comparison"></tbody>
+          </table>
+          <dl class="analysis-list" id="analysis"></dl>
+        </div>
+        <details class="analysis-note">
+          <summary>평균 계산 기준</summary>
+          <p>완주 평균과 표준편차는 DNF를 제외합니다. Ao5와 Ao12는 연속 기록에서 가장 빠른 기록과 가장 느린 기록을 하나씩 뺍니다. DNF가 두 번 이상이면 평균도 DNF입니다.</p>
+        </details>
       </section>
     </section>
   </main>
