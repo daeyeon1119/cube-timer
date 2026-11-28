@@ -2,7 +2,7 @@ import { currentRound, formatTime, inspectionPenalty, modes, penaltySeconds, res
 import { drawChart } from './chart.mjs?v=3';
 
 const $ = (id) => document.getElementById(id);
-const modeButtons = [...document.querySelectorAll('[data-mode]')];
+const modePicker = $('timer-mode');
 const nav = [...document.querySelectorAll('[data-page]')];
 const storageKey = 'cube-timer.records.v1';
 const modeKey = 'cube-timer.mode.v1';
@@ -72,9 +72,9 @@ function notifySave(message) {
   toast(hasUnsavedRecords ? '기기 저장 공간에 접근할 수 없어 이번 변경은 열린 화면에만 반영됐어요.' : message);
 }
 
-for (const id of ['history-mode', 'stats-mode']) {
-  $(id).append(new Option('전체 모드', 'all'));
-  Object.entries(modes).forEach(([key, config]) => $(id).append(new Option(config.label, key)));
+for (const select of [modePicker, $('history-mode'), $('stats-mode')]) {
+  if (select !== modePicker) select.append(new Option('전체 모드', 'all'));
+  Object.entries(modes).forEach(([key, config]) => select.append(new Option(config.label, key)));
 }
 
 function filteredRecords(filter) {
@@ -218,10 +218,10 @@ let scrambleError = false;
 
 function syncControls() {
   const active = phase !== 'idle';
-  modeButtons.forEach((button) => {
-    button.disabled = active;
-    button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
-  });
+  document.body.classList.toggle('is-timing', active);
+  modePicker.hidden = page !== 'timer';
+  modePicker.disabled = active;
+  modePicker.value = mode;
   nav.forEach((link) => {
     if (link.dataset.page === page) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
@@ -289,8 +289,6 @@ function timerText(value) {
   const decimal = fraction === undefined ? '' : `.${fraction}`;
   if (displayDecimal.textContent !== decimal) displayDecimal.textContent = decimal;
   $('time').dataset.long = String(value.length > 5);
-  const showUnit = phase === 'inspection';
-  if ($('timer-unit').hidden === showUnit) $('timer-unit').hidden = !showUnit;
 }
 
 function timerState(status, instruction, tone) {
@@ -518,12 +516,12 @@ document.addEventListener('click', (event) => {
   if (recordButton && phase === 'idle') openRecord(recordButton.dataset.record);
 });
 
-modeButtons.forEach((button) => button.addEventListener('click', () => {
-  mode = button.dataset.mode;
+modePicker.addEventListener('change', () => {
+  mode = modePicker.value;
   try { localStorage.setItem(modeKey, mode); } catch { /* The current selection still works. */ }
   syncControls();
   renderRound();
-}));
+});
 $('next-scramble').addEventListener('click', () => {
   finishedRecordId = null;
   nextScramble();

@@ -11,8 +11,8 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-  <link rel="stylesheet" href="./styles.css?v=3">
-  <script type="module" src="./app.mjs?v=3"></script>
+  <link rel="stylesheet" href="./styles.css?v=4">
+  <script type="module" src="./app.mjs?v=4"></script>
 </head>
 <body>
   <header class="site-header">
@@ -23,19 +23,16 @@
         <a href="#history" data-page="history">기록</a>
         <a href="#stats" data-page="stats">통계</a>
       </nav>
-      <button class="button install-button" id="install" type="button">앱 설치</button>
+      <div class="header-actions">
+        <select id="timer-mode" aria-label="연습 모드"></select>
+        <button class="button install-button" id="install" type="button">앱 설치</button>
+      </div>
     </div>
   </header>
 
   <main class="shell">
     <section id="view-timer" class="view" aria-labelledby="timer-title">
       <h1 class="visually-hidden" id="timer-title">연습 타이머</h1>
-      <div class="mode-selector" id="modes" role="group" aria-label="연습 모드">
-        <button type="button" data-mode="practice" aria-pressed="true">일반 연습</button>
-        <button type="button" data-mode="single" aria-pressed="false">싱글</button>
-        <button type="button" data-mode="ao5" aria-pressed="false">5회</button>
-        <button type="button" data-mode="ao12" aria-pressed="false">12회</button>
-      </div>
       <section class="scramble-section" aria-labelledby="scramble-title">
         <div class="section-head">
           <h2 id="scramble-title">3×3×3 스크램블</h2>
@@ -45,11 +42,8 @@
       </section>
 
       <button class="timer-surface" id="timer-surface" type="button" aria-label="타이머. 눌러서 인스펙션 시작">
-        <span class="timer-status" id="timer-status" role="status"></span>
-        <span class="timer-display">
-          <span class="timer-value" id="time">0<span class="decimal">.00</span></span>
-          <span class="timer-unit" id="timer-unit" hidden>초</span>
-        </span>
+        <span class="visually-hidden" id="timer-status" role="status"></span>
+        <span class="timer-value" id="time">0<span class="decimal">.00</span></span>
         <span class="timer-instruction"><kbd>Space</kbd><span id="timer-instruction">15초 인스펙션 시작</span></span>
       </button>
 
