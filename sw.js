@@ -1,12 +1,12 @@
 const scope = self.registration.scope;
 const cachePrefix = `cube-timer-shell:${scope}:`;
-const cacheName = `${cachePrefix}v20`;
+const cacheName = `${cachePrefix}v21`;
 const assets = [
-  './', './index.html', './styles.css?v=19', './app.mjs?v=20', './model.mjs?v=4', './chart.mjs?v=7',
+  './', './index.html', './styles.css?v=19', './app.mjs?v=21', './model.mjs?v=4', './chart.mjs?v=7',
   './training.mjs?v=2', './wca.mjs?v=1',
   './scramble-worker.js?v=6', './vendor/lib/cube.js', './vendor/lib/solve.js',
   './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable.png',
-  './apple-touch-icon.png', './inspection-8.wav', './inspection-12.wav',
+  './apple-touch-icon.png', './inspection-ready.wav', './inspection-8.wav', './inspection-12.wav',
 ];
 
 self.addEventListener('install', (event) => {

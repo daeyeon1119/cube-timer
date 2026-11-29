@@ -836,13 +836,7 @@ function wcaAction() {
       wcaRound.ready = true;
       saveWcaRound();
       paintScramble();
-      const speaker = window.speechSynthesis;
-      const voice = speaker?.getVoices().find((item) => item.localService && item.lang.toLowerCase().startsWith('ko'));
-      if (voice) {
-        const call = new SpeechSynthesisUtterance('준비됐나요?');
-        call.voice = voice;
-        speaker.speak(call);
-      }
+      playReadyCall();
       break;
     }
     case 'ready':
@@ -867,7 +861,7 @@ function wcaAction() {
 }
 
 let audio;
-let inspectionClips = [];
+let voiceClips = {};
 let audioCues = [];
 function unlockAudio() {
   const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -875,10 +869,10 @@ function unlockAudio() {
   try {
     if (!audio) {
       audio = new AudioContext();
-      inspectionClips = [8, 12].map((second) => fetch(`./inspection-${second}.wav`)
+      voiceClips = Object.fromEntries(['ready', 8, 12].map((cue) => [cue, fetch(`./inspection-${cue}.wav`)
         .then((response) => response.arrayBuffer())
         .then((buffer) => audio.decodeAudioData(buffer))
-        .catch(() => null));
+        .catch(() => null)]));
     }
     audio.resume().catch(() => {});
   } catch {
@@ -886,17 +880,29 @@ function unlockAudio() {
   }
 }
 
+function startCue(buffer, delay = 0) {
+  const source = audio.createBufferSource();
+  source.buffer = buffer;
+  source.connect(audio.destination);
+  source.start(audio.currentTime + delay);
+  return source;
+}
+
+async function playReadyCall() {
+  const round = wcaRound;
+  unlockAudio();
+  const buffer = await voiceClips.ready;
+  if (!buffer || !audio || round !== wcaRound || page !== 'timer' || !isWcaMode() || wcaStage() !== 'ready') return;
+  startCue(buffer);
+}
+
 function scheduleCues(started) {
-  inspectionClips.forEach(async (clip, index) => {
-    const buffer = await clip;
+  [8, 12].forEach(async (second) => {
+    const buffer = await voiceClips[second];
     if (!buffer || phase !== 'inspection' || started !== inspectionStarted || !audio) return;
-    const remaining = (index ? 12000 : 8000) - (performance.now() - started);
+    const remaining = second * 1000 - (performance.now() - started);
     if (remaining <= 0) return;
-    const source = audio.createBufferSource();
-    source.buffer = buffer;
-    source.connect(audio.destination);
-    source.start(audio.currentTime + remaining / 1000);
-    audioCues.push(source);
+    audioCues.push(startCue(buffer, remaining / 1000));
   });
 }
 
