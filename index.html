@@ -11,8 +11,8 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-  <link rel="stylesheet" href="./styles.css?v=10">
-  <script type="module" src="./app.mjs?v=10"></script>
+  <link rel="stylesheet" href="./styles.css?v=11">
+  <script type="module" src="./app.mjs?v=11"></script>
 </head>
 <body>
   <header class="site-header">
@@ -24,12 +24,7 @@
         <a href="#stats" data-page="stats">통계</a>
       </nav>
       <div class="header-actions">
-        <div class="mode-control" id="mode-control">
-          <button class="mode-trigger" id="timer-mode" type="button" aria-expanded="false" aria-controls="mode-options">
-            <span class="visually-hidden">연습 모드 </span><span id="mode-label">일반 연습</span>
-          </button>
-          <div class="mode-options" id="mode-options" role="group" aria-label="연습 모드 선택" hidden></div>
-        </div>
+        <div class="picker header-picker" id="timer-mode" hidden></div>
         <button class="button install-button" id="install" type="button">앱 설치</button>
       </div>
     </div>
@@ -77,7 +72,7 @@
     <section id="view-history" class="view" aria-labelledby="history-title" hidden>
       <div class="page-head">
         <h1 id="history-title">기록</h1>
-        <select id="history-mode" aria-label="연습 모드"></select>
+        <div class="picker" id="history-mode"></div>
       </div>
       <section class="data-section" aria-label="연습 기록 목록">
         <p class="history-count" id="history-count" hidden></p>
@@ -89,17 +84,12 @@
     <section id="view-stats" class="view" aria-labelledby="stats-title" hidden>
       <div class="page-head">
         <h1 id="stats-title">통계</h1>
-        <select id="stats-mode" aria-label="연습 모드"></select>
+        <div class="picker" id="stats-mode"></div>
       </div>
       <section class="chart-section" aria-labelledby="chart-title">
         <div class="section-head chart-head">
           <h2 id="chart-title">기록 추이</h2>
-          <select id="chart-range" aria-label="그래프 범위">
-            <option value="25">최근 25회</option>
-            <option value="50">최근 50회</option>
-            <option value="100">최근 100회</option>
-            <option value="all">전체</option>
-          </select>
+          <div class="picker" id="chart-range"></div>
         </div>
         <div class="chart-wrap" id="chart-wrap">
           <canvas id="chart" role="img" aria-label="연습 기록 그래프"></canvas>

@@ -2,9 +2,6 @@ import { currentRound, formatTime, inspectionPenalty, modes, penaltySeconds, res
 import { drawChart } from './chart.mjs?v=3';
 
 const $ = (id) => document.getElementById(id);
-const modeControl = $('mode-control');
-const modePicker = $('timer-mode');
-const modeOptions = $('mode-options');
 const modeDescriptions = {
   practice: '측정 후 바로 다음 연습',
   single: '한 번씩 결과와 최고 기록 비교',
@@ -44,7 +41,8 @@ function readRecords() {
 let records = readRecords() ?? [];
 let hasUnsavedRecords = false;
 const savedMode = readStorage(modeKey);
-let mode = Object.hasOwn(modes, savedMode) ? savedMode : 'practice';
+const initialMode = Object.hasOwn(modes, savedMode) ? savedMode : 'practice';
+let openPicker = null;
 let page = 'timer';
 let historyLimit = historyChunk;
 let detailId = null;
@@ -92,24 +90,101 @@ function notifySave(message) {
   toast(hasUnsavedRecords ? '기기 저장 공간에 접근할 수 없어 이번 변경은 열린 화면에만 반영됐어요.' : message);
 }
 
-for (const select of [$('history-mode'), $('stats-mode')]) {
-  select.append(new Option('전체 모드', 'all'));
-  Object.entries(modes).forEach(([key, config]) => select.append(new Option(config.label, key)));
-}
-const modeButtons = Object.entries(modes).map(([key, { label }]) => {
-  const button = element('button', 'mode-option');
-  button.type = 'button';
-  button.dataset.mode = key;
-  const text = element('span');
-  text.append(element('strong', '', label), element('span', 'mode-description', modeDescriptions[key]));
-  button.append(text);
-  return button;
+const modeChoices = Object.entries(modes).map(([key, { label }]) => [key, label]);
+const filterChoices = [['all', '전체 모드'], ...modeChoices];
+const timerMode = createPicker('timer-mode', '연습 모드',
+  modeChoices.map(([key, label]) => [key, label, modeDescriptions[key]]), initialMode, (value) => {
+    try { localStorage.setItem(modeKey, value); } catch { /* The current selection still works. */ }
+    renderRound();
+  });
+const historyMode = createPicker('history-mode', '연습 모드', filterChoices, 'all', () => {
+  historyLimit = historyChunk;
+  renderHistory();
 });
-modeOptions.append(...modeButtons);
+const statsMode = createPicker('stats-mode', '연습 모드', filterChoices, 'all', renderStats);
+const chartRange = createPicker('chart-range', '그래프 범위', [
+  [25, '최근 25회'], [50, '최근 50회'], [100, '최근 100회'], [null, '전체'],
+], 25, paintChart);
 
-function setModeOptions(open) {
-  modePicker.setAttribute('aria-expanded', String(open));
-  modeOptions.hidden = !open;
+function closePicker(restoreFocus = false) {
+  if (!openPicker) return;
+  const { trigger, options } = openPicker;
+  openPicker = null;
+  options.hidden = true;
+  trigger.setAttribute('aria-expanded', 'false');
+  if (restoreFocus) trigger.focus({ preventScroll: true });
+}
+
+function createPicker(id, name, choices, initialValue, onChange) {
+  const root = $(id);
+  const trigger = element('button', 'picker-trigger');
+  const current = element('span');
+  const options = element('div', 'picker-options');
+  const picker = { root, trigger, options, value: initialValue };
+  trigger.type = 'button';
+  trigger.append(element('span', 'visually-hidden', `${name} `), current);
+  options.id = `${id}-options`;
+  options.hidden = true;
+  options.setAttribute('role', 'group');
+  options.setAttribute('aria-label', `${name} 선택`);
+  trigger.setAttribute('aria-controls', options.id);
+  trigger.setAttribute('aria-expanded', 'false');
+
+  let selected;
+  const buttons = choices.map(([value, label, description]) => {
+    const button = element('button', 'picker-option');
+    button.type = 'button';
+    const text = element('span');
+    text.append(element('strong', '', label));
+    if (description) text.append(element('span', 'picker-description', description));
+    button.append(text);
+    button.setAttribute('aria-pressed', String(value === initialValue));
+    if (value === initialValue) {
+      selected = button;
+      current.textContent = label;
+    }
+    button.addEventListener('click', () => {
+      closePicker(true);
+      if (picker.value === value) return;
+      selected.setAttribute('aria-pressed', 'false');
+      selected = button;
+      selected.setAttribute('aria-pressed', 'true');
+      current.textContent = label;
+      picker.value = value;
+      onChange(value);
+    });
+    return button;
+  });
+  options.append(...buttons);
+  root.append(trigger, options);
+
+  function open() {
+    closePicker();
+    openPicker = picker;
+    options.hidden = false;
+    trigger.setAttribute('aria-expanded', 'true');
+    selected.focus();
+  }
+
+  trigger.addEventListener('click', () => {
+    if (openPicker === picker) closePicker(true);
+    else open();
+  });
+  root.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    if (openPicker !== picker) {
+      open();
+      return;
+    }
+    const index = buttons.indexOf(document.activeElement);
+    const direction = event.key === 'ArrowDown' ? 1 : -1;
+    buttons[(index + direction + buttons.length) % buttons.length].focus();
+  });
+  root.addEventListener('focusout', (event) => {
+    if (openPicker === picker && event.relatedTarget && !root.contains(event.relatedTarget)) closePicker();
+  });
+  return picker;
 }
 
 function filteredRecords(filter) {
@@ -154,6 +229,7 @@ function renderTimerRecords() {
 }
 
 function renderRound() {
+  const mode = timerMode.value;
   const { size } = modes[mode];
   $('round-bar').hidden = size < 2;
   if (size < 2) return;
@@ -211,7 +287,7 @@ function showSingleResult(record) {
 }
 
 function renderHistory() {
-  const visible = filteredRecords($('history-mode').value);
+  const visible = filteredRecords(historyMode.value);
   const history = $('history');
   $('history-count').hidden = visible.length === 0;
   $('history-count').textContent = `${visible.length}회`;
@@ -246,7 +322,7 @@ function renderHistory() {
 }
 
 function renderStats() {
-  stats = summarize(filteredRecords($('stats-mode').value));
+  stats = summarize(filteredRecords(statsMode.value));
   $('stat-details').hidden = stats.count === 0;
   const comparisons = [
     ['싱글', stats.times.at(-1), stats.best],
@@ -278,7 +354,7 @@ function renderStats() {
 
 function paintChart() {
   if (page !== 'stats' || !stats) return;
-  const count = Number($('chart-range').value) || stats.count;
+  const count = chartRange.value ?? stats.count;
   const start = Math.max(0, stats.count - count);
   drawChart($('chart'), $('chart-empty'), stats.times.slice(start), stats.ao5.slice(start), start);
   $('chart-legend').hidden = $('chart').hidden;
@@ -307,11 +383,9 @@ let scrambleError = false;
 function syncControls() {
   const active = phase !== 'idle';
   document.body.classList.toggle('is-timing', active);
-  modeControl.hidden = page !== 'timer';
-  modePicker.disabled = active;
-  if ((active || modeControl.hidden) && !modeOptions.hidden) setModeOptions(false);
-  $('mode-label').textContent = modes[mode].label;
-  modeButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.mode === mode)));
+  timerMode.root.hidden = page !== 'timer';
+  timerMode.trigger.disabled = active;
+  if (active) closePicker();
   nav.forEach((link) => {
     if (link.dataset.page === page) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
@@ -555,6 +629,7 @@ function finishAttempt(centiseconds, inspection, penalty = 'ok') {
   stopCues();
   phase = 'idle';
   press = null;
+  const mode = timerMode.value;
   const record = {
     id: crypto.randomUUID(),
     mode,
@@ -588,7 +663,7 @@ function finishAttempt(centiseconds, inspection, penalty = 'ok') {
 }
 
 function pressDown(input) {
-  if (page !== 'timer' || !scramble || press || !modeOptions.hidden) return;
+  if (page !== 'timer' || !scramble || press || openPicker) return;
   const now = performance.now();
   if (phase === 'running') {
     finishAttempt(Math.floor((now - solveStarted) / 10), inspectionTiming);
@@ -618,7 +693,7 @@ surface.addEventListener('pointercancel', (event) => {
 });
 surface.addEventListener('contextmenu', (event) => event.preventDefault());
 surface.addEventListener('click', (event) => {
-  if (event.detail !== 0 || !scramble || !modeOptions.hidden) return;
+  if (event.detail !== 0 || !scramble || openPicker) return;
   const now = performance.now();
   if (phase === 'idle') startInspection(now);
   else if (phase === 'inspection') startSolve(now);
@@ -626,15 +701,15 @@ surface.addEventListener('click', (event) => {
 });
 
 document.addEventListener('keydown', (event) => {
-  if (page !== 'timer' || document.querySelector('dialog[open]') || event.altKey || event.ctrlKey || event.metaKey) return;
-  if (!modeOptions.hidden) {
+  if (document.querySelector('dialog[open]') || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (openPicker) {
     if (event.code === 'Escape') {
       event.preventDefault();
-      setModeOptions(false);
-      modePicker.focus();
+      closePicker(true);
     }
     return;
   }
+  if (page !== 'timer') return;
   if (event.code === 'Escape' && phase !== 'idle') {
     event.preventDefault();
     const isRunning = phase === 'running';
@@ -644,7 +719,7 @@ document.addEventListener('keydown', (event) => {
   }
   if (event.code !== 'Space' && !(event.code === 'Enter' && event.target === surface)) return;
   const interactive = event.target.closest?.('button, select, input, textarea, a[href], [contenteditable]');
-  if (interactive?.matches('input, textarea, select, #timer-mode, [contenteditable]')) return;
+  if (interactive?.matches('input, textarea, .picker-trigger, [contenteditable]')) return;
   event.preventDefault();
   if (!event.repeat) pressDown(event.code);
 });
@@ -662,6 +737,7 @@ function navigate() {
     history.replaceState(null, '', '#timer');
     return;
   }
+  closePicker();
   page = next;
   for (const name of ['timer', 'history', 'stats']) $(`view-${name}`).hidden = name !== page;
   renderRecords();
@@ -669,7 +745,7 @@ function navigate() {
 }
 
 document.addEventListener('click', (event) => {
-  if (!modeOptions.hidden && !modeControl.contains(event.target)) setModeOptions(false);
+  if (openPicker && !openPicker.root.contains(event.target)) closePicker();
   const link = event.target.closest('a[href^="#"]');
   if (phase !== 'idle' && link && link.getAttribute('href') !== '#timer') {
     event.preventDefault();
@@ -679,38 +755,14 @@ document.addEventListener('click', (event) => {
   if (recordButton && phase === 'idle') openRecord(recordButton.dataset.record);
 });
 
-modePicker.addEventListener('click', () => {
-  const open = modeOptions.hidden;
-  setModeOptions(open);
-  if (open) modeButtons.find((button) => button.dataset.mode === mode).focus();
-});
-modeControl.addEventListener('focusout', (event) => {
-  if (event.relatedTarget && !modeControl.contains(event.relatedTarget)) setModeOptions(false);
-});
-modeOptions.addEventListener('click', (event) => {
-  const choice = event.target.closest('button[data-mode]');
-  if (!choice) return;
-  mode = choice.dataset.mode;
-  try { localStorage.setItem(modeKey, mode); } catch { /* The current selection still works. */ }
-  setModeOptions(false);
-  syncControls();
-  renderRound();
-  modePicker.focus();
-});
 $('next-scramble').addEventListener('click', () => {
   finishedRecordId = null;
   nextScramble();
-});
-$('history-mode').addEventListener('change', () => {
-  historyLimit = historyChunk;
-  renderHistory();
 });
 $('show-more').addEventListener('click', () => {
   historyLimit += historyChunk;
   renderHistory();
 });
-$('stats-mode').addEventListener('change', renderStats);
-$('chart-range').addEventListener('change', paintChart);
 new ResizeObserver(paintChart).observe($('chart-wrap'));
 window.addEventListener('hashchange', navigate);
 window.addEventListener('storage', (event) => {
