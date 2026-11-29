@@ -1,6 +1,7 @@
-import { compareRecent, currentRound, formatTime, inspectionPenalty, modes, penaltySeconds, resultOf, solveLimit, summarize, trimmedAverage } from './model.mjs?v=3';
+import { compareRecent, currentRound, formatTime, inspectionPenalty, modes, penaltySeconds, resultOf, solveLimit, summarize, trimmedAverage } from './model.mjs?v=4';
 import { drawChart } from './chart.mjs?v=7';
-import { analyzeTraining, minimumBootstrapDays, minimumTrendDays } from './training.mjs?v=1';
+import { analyzeTraining, minimumBootstrapDays, minimumTrendDays } from './training.mjs?v=2';
+import { advanceRound, createTwoPadInput, restoreRound, roundSize } from './wca.mjs?v=1';
 
 const $ = (id) => document.getElementById(id);
 const modeDescriptions = {
@@ -8,13 +9,17 @@ const modeDescriptions = {
   single: '한 번씩 결과와 최고 기록 비교',
   ao5: '세트 평균 Ao5',
   ao12: '세트 평균 Ao12',
+  wca: '3×3 모의 대회 · 시도별 판정',
 };
 const nav = [...document.querySelectorAll('[data-page]')];
 const statsTabs = [...$('stats-tabs').querySelectorAll('[role="tab"]')];
 const storageKey = 'cube-timer.records.v1';
 const modeKey = 'cube-timer.mode.v1';
 const goalKey = 'cube-timer.goal.v1';
+const wcaRoundKey = 'cube-timer.wca-round.v1';
+const wcaPadKey = 'cube-timer.wca-pads.v1';
 const holdMilliseconds = 350;
+const pads = createTwoPadInput(holdMilliseconds);
 const dateFormat = new Intl.DateTimeFormat('ko-KR', {
   month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
 });
@@ -44,6 +49,7 @@ function readRecords() {
 }
 
 let records = readRecords() ?? [];
+let wcaRound = restoreRound(readStorage(wcaRoundKey), records);
 let hasUnsavedRecords = false;
 const savedMode = readStorage(modeKey);
 const initialMode = Object.hasOwn(modes, savedMode) ? savedMode : 'practice';
@@ -102,7 +108,9 @@ const filterChoices = [['all', '전체 모드'], ...modeChoices];
 const timerMode = createPicker('timer-mode', '연습 모드',
   modeChoices.map(([key, label]) => [key, label, modeDescriptions[key]]), initialMode, (value) => {
     try { localStorage.setItem(modeKey, value); } catch { /* The current selection still works. */ }
-    renderRound();
+    if (value === 'wca' && wantsWcaScrambles() && !scrambleError) requestScramble();
+    renderTimerRecords();
+    paintScramble();
   });
 const historyMode = createPicker('history-mode', '연습 모드', filterChoices, 'all', () => {
   historyLimit = historyChunk;
@@ -226,7 +234,7 @@ function timeNode(record, { segmented = false } = {}) {
 function renderTimerRecords() {
   const lastRecord = $('last-record');
   const recent = records.at(-1);
-  lastRecord.hidden = !recent;
+  lastRecord.hidden = !recent || isWcaMode();
   if (recent) {
     lastRecord.dataset.record = recent.id;
     lastRecord.replaceChildren(element('span', '', '직전 기록'), timeNode(recent, { segmented: true }));
@@ -238,8 +246,8 @@ function renderTimerRecords() {
 function renderRound() {
   const mode = timerMode.value;
   const { size } = modes[mode];
-  $('round-bar').hidden = size < 2;
-  if (size < 2) return;
+  $('round-bar').hidden = size < 2 || isWcaMode();
+  if ($('round-bar').hidden) return;
   const group = currentRound(records, mode);
   const nextGroup = phase !== 'idle' && group.length >= size;
   const shown = nextGroup ? [] : group;
@@ -254,7 +262,7 @@ function showRoundResults(group) {
   const ranked = times.map((time, index) => ({ time, index })).sort((a, b) => a.time - b.time);
   const fastest = ranked[0];
   const slowest = ranked.at(-1);
-  $('round-dialog-title').textContent = `${group.length}회 세트 결과`;
+  $('round-dialog-title').textContent = group[0].mode === 'wca' ? 'WCA 실전 기록지' : `${group.length}회 세트 결과`;
   $('round-average-label').textContent = `Ao${group.length}`;
   $('round-average').textContent = formatTime(average);
   $('round-average').dataset.dnf = String(average === Infinity);
@@ -494,9 +502,70 @@ let worker;
 let requestingScramble = false;
 let scrambleError = false;
 
+function isWcaMode() {
+  return timerMode.value === 'wca';
+}
+
+function wantsWcaScrambles() {
+  return wcaRound && wcaRound.scrambles.length < roundSize;
+}
+
+function wcaStage() {
+  if (!wcaRound) return 'start';
+  if (wantsWcaScrambles()) return 'loading';
+  if (wcaRound.index === roundSize) return 'complete';
+  if (wcaRound.pending) return 'score';
+  return wcaRound.ready ? 'ready' : 'scramble';
+}
+
+function useTwoPads() {
+  return isWcaMode() && wcaRound?.dualPads;
+}
+
+function saveWcaRound() {
+  try {
+    if (wcaRound) localStorage.setItem(wcaRoundKey, JSON.stringify(wcaRound));
+    else localStorage.removeItem(wcaRoundKey);
+  } catch { /* The round can still be completed in this tab. */ }
+}
+
+function wcaRecords() {
+  return records.filter((record) => record.mode === 'wca' && record.round === wcaRound?.id);
+}
+
+function paintWcaPanel() {
+  const panel = $('wca-panel');
+  panel.hidden = !isWcaMode();
+  if (panel.hidden || phase !== 'idle') return;
+  const stage = wcaStage();
+  const setup = stage === 'start' || stage === 'complete';
+  const action = $('wca-action');
+  $('wca-pad-setting').hidden = !setup;
+  $('wca-end').hidden = setup || stage === 'score';
+  $('wca-round-view').hidden = stage !== 'complete' || wcaRecords().length !== roundSize;
+  $('wca-progress').textContent = setup ? '3×3 · Ao5' : `시도 ${wcaRound.index + 1} / ${roundSize}`;
+  const [heading, guide, button] = {
+    start: ['WCA 실전 라운드', '다섯 번의 시도마다 큐브를 섞고, 판정과 기록 확인을 마칩니다.', '라운드 시작'],
+    loading: ['스크램블 준비 중', scrambleError ? '생성을 이어서 다시 시도할 수 있습니다.' : '라운드에 사용할 스크램블 다섯 개를 정하고 있습니다.', '다시 준비'],
+    scramble: ['큐브를 섞으세요', '스크램블대로 섞은 뒤 큐브를 내려놓고 시선을 돌려 주세요.', '섞기 완료'],
+    ready: ['준비됐나요?', useTwoPads()
+      ? '준비를 누른 뒤 8초·12초 음성으로 시간을 가늠하세요. 아래 좌우 패드에 두 손을 댔다가 초록색에 떼고, 다 풀면 두 손을 다시 올리세요.'
+      : '준비를 누른 뒤 8초·12초 음성으로 시간을 가늠하세요. 길게 눌러 초록색에 떼고, 다 풀면 화면을 누르세요.', '준비'],
+    score: ['판정 대기', '기록을 확인하면 다음 시도로 넘어갑니다.', '기록 확인'],
+    complete: ['라운드 완료', '다섯 시도를 마쳤습니다.', '새 라운드'],
+  }[stage];
+  $('wca-heading').textContent = heading;
+  $('wca-guide').textContent = guide;
+  action.textContent = button;
+  action.hidden = stage === 'loading' && !scrambleError;
+  if (stage === 'score' && page === 'timer' && !document.querySelector('dialog[open]')) openWcaScore();
+}
+
 function syncControls() {
   const active = phase !== 'idle';
   document.body.classList.toggle('is-timing', active);
+  document.body.classList.toggle('is-wca', isWcaMode());
+  $('wca-pads').hidden = !active || !useTwoPads();
   timerMode.root.hidden = page !== 'timer';
   timerMode.trigger.disabled = active;
   if (active) closePicker();
@@ -508,7 +577,7 @@ function syncControls() {
   $('next-scramble').disabled = active;
   $('install').disabled = active;
   $('last-record').disabled = active;
-  surface.setAttribute('aria-disabled', String(!scramble && !active));
+  surface.setAttribute('aria-disabled', String(!active && (isWcaMode() || !scramble)));
 }
 
 function paintScrambleNet(facelets) {
@@ -542,15 +611,20 @@ function paintScrambleNet(facelets) {
 
 function paintScramble() {
   const value = $('scramble');
-  value.classList.toggle('is-message', !scramble);
-  value.textContent = scramble?.notation || (scrambleError ? '스크램블 생성 실패. 다시 섞기를 눌러 주세요.' : '스크램블 생성 중');
-  paintScrambleNet(scramble?.facelets);
+  const wca = isWcaMode();
+  const shown = wca ? (wcaStage() === 'scramble' ? wcaRound.scrambles[wcaRound.index] : null) : scramble;
+  $('scramble-section').hidden = wca && !shown;
+  $('next-scramble').hidden = wca;
+  value.classList.toggle('is-message', !shown);
+  value.textContent = shown?.notation || (scrambleError ? '스크램블 생성 실패. 다시 섞기를 눌러 주세요.' : '스크램블 생성 중');
+  paintScrambleNet(shown?.facelets);
   syncControls();
+  paintWcaPanel();
   if (phase === 'idle') paintIdle();
 }
 
 function requestScramble() {
-  if (requestingScramble || queuedScramble) return;
+  if (requestingScramble || (queuedScramble && !wantsWcaScrambles())) return;
   try {
     if (!worker) {
       worker = new Worker(new URL('./scramble-worker.js?v=6', import.meta.url));
@@ -561,7 +635,12 @@ function requestScramble() {
           return;
         }
         const next = { notation: data.scramble, facelets: data.facelets };
-        if (!scramble) {
+        if (wantsWcaScrambles()) {
+          wcaRound.scrambles.push(next);
+          saveWcaRound();
+          if (isWcaMode()) paintScramble();
+          requestScramble();
+        } else if (!scramble) {
           scramble = next;
           paintScramble();
           requestScramble();
@@ -642,6 +721,99 @@ function paintIdle() {
   timerState('', scramble ? '누르면 15초 인스펙션 시작' : '스크램블 준비 중', result === Infinity ? 'dnf' : '');
 }
 
+const automaticReasons = {
+  inspection: '인스펙션 17초 경과',
+  limit: '10분 제한 도달',
+  interrupted: '측정 중 앱이 다시 시작됨',
+  aborted: '시도 중단',
+};
+
+function paintWcaScore() {
+  const record = wcaRound.pending;
+  const result = resultOf(record);
+  const extra = penaltySeconds(record);
+  const locked = Boolean(record.wcaReason);
+  $('wca-score-time').textContent = formatTime(result);
+  $('wca-score-time').dataset.dnf = String(result === Infinity);
+  const raw = formatTime(record.centiseconds);
+  const detail = automaticReasons[record.wcaReason] ?? (
+    result === Infinity ? `원래 시간 ${raw}${extra ? ` · +${extra}초` : ''}${record.penalty !== 'dnf' ? ' · 10분 제한 도달' : ''}`
+      : extra ? `${raw} + ${extra} = ${formatTime(result)}` : '');
+  $('wca-score-equation').textContent = detail;
+  $('wca-score-equation').hidden = !detail;
+  const inspection = record.inspectionMs;
+  $('wca-score-inspection').textContent = Number.isFinite(inspection)
+    ? `인스펙션 ${(inspection / 1000).toFixed(2)}초${record.inspection === 'plus2' ? ' · 자동 +2' : ''}` : '';
+  $('wca-score-inspection').hidden = !Number.isFinite(inspection);
+  $('wca-penalties').hidden = locked;
+  $('wca-penalties').querySelector('[data-judgement="ok"]').setAttribute('aria-pressed', String(record.penalty === 'ok' && !record.manualSeconds));
+  $('wca-penalties').querySelector('[data-judgement="dnf"]').setAttribute('aria-pressed', String(record.penalty === 'dnf'));
+  $('wca-penalties').querySelector('[data-judgement="minus"]').disabled = !record.manualSeconds;
+}
+
+function openWcaScore() {
+  $('wca-score-title').textContent = `기록지 · ${wcaRound.index + 1}번째 시도`;
+  $('wca-penalty-note').value = wcaRound.pending.wcaNote ?? '';
+  paintWcaScore();
+  $('wca-score').showModal();
+}
+
+function wcaAction() {
+  switch (wcaStage()) {
+    case 'start':
+    case 'complete': {
+      const dualPads = $('wca-use-pads').checked;
+      wcaRound = { id: crypto.randomUUID(), index: 0, scrambles: [], ready: false, pending: null, dualPads };
+      if (queuedScramble) {
+        wcaRound.scrambles.push(queuedScramble);
+        queuedScramble = null;
+      }
+      saveWcaRound();
+      unlockAudio();
+      scrambleError = false;
+      paintScramble();
+      requestScramble();
+      break;
+    }
+    case 'loading':
+      scrambleError = false;
+      paintScramble();
+      requestScramble();
+      break;
+    case 'scramble': {
+      wcaRound.ready = true;
+      saveWcaRound();
+      paintScramble();
+      const speaker = window.speechSynthesis;
+      const voice = speaker?.getVoices().find((item) => item.localService && item.lang.toLowerCase().startsWith('ko'));
+      if (voice) {
+        const call = new SpeechSynthesisUtterance('준비됐나요?');
+        call.voice = voice;
+        speaker.speak(call);
+      }
+      break;
+    }
+    case 'ready':
+      wcaRound.pending = {
+        id: `${wcaRound.id}:${wcaRound.index + 1}`,
+        mode: 'wca',
+        round: wcaRound.id,
+        date: new Date().toISOString(),
+        scramble: wcaRound.scrambles[wcaRound.index].notation,
+        centiseconds: 0,
+        inspection: 'ok',
+        penalty: 'dnf',
+        wcaReason: 'interrupted',
+      };
+      saveWcaRound();
+      startInspection(performance.now());
+      break;
+    case 'score':
+      openWcaScore();
+      break;
+  }
+}
+
 let audio;
 let inspectionClips = [];
 let audioCues = [];
@@ -690,11 +862,13 @@ function inspectionFrame(now) {
   }
   const call = elapsed >= 12000 ? 12 : elapsed >= 8000 ? 8 : 0;
   if (call > warning) warning = call;
-  const ready = press && now - press.started >= holdMilliseconds;
-  timerText(timing === 'plus2' ? '+2' : String(Math.ceil(15 - elapsed / 1000)));
-  const status = timing === 'plus2' ? '+2초 · 17초에 DNF' : ready ? '시작 준비' : warning ? `${warning}초 경과` : '인스펙션';
+  const wca = isWcaMode();
+  const ready = useTwoPads() ? pads.ready(now) : press && now - press.started >= holdMilliseconds;
+  const holding = useTwoPads() ? pads.has('left') || pads.has('right') : press;
+  timerText(wca ? '0.00' : timing === 'plus2' ? '+2' : String(Math.ceil(15 - elapsed / 1000)));
+  const status = !wca && timing === 'plus2' ? '+2초 · 17초에 DNF' : ready ? '시작 준비' : warning ? `${warning}초 경과` : '인스펙션';
   timerState(status, ready ? '떼면 측정 시작' : '길게 눌렀다가 떼어 측정 시작',
-    ready ? 'ready' : timing === 'plus2' ? 'warning' : press ? 'holding' : '');
+    ready ? 'ready' : !wca && timing === 'plus2' ? 'warning' : holding ? 'holding' : '');
   raf = requestAnimationFrame(frame);
 }
 
@@ -733,16 +907,36 @@ function startSolve(now) {
   phase = 'running';
   inspectionTiming = timing;
   solveStarted = now;
-  timerState(timing === 'plus2' ? '측정 중 · +2초' : '측정 중', '눌러서 측정 종료', timing === 'plus2' ? 'warning' : '');
+  if (isWcaMode()) {
+    wcaRound.pending.inspectionMs = Math.floor(now - inspectionStarted);
+    saveWcaRound();
+  }
+  const warning = timing === 'plus2' && !isWcaMode();
+  timerState(warning ? '측정 중 · +2초' : '측정 중', '눌러서 측정 종료', warning ? 'warning' : '');
   frame(now);
 }
 
 function finishAttempt(centiseconds, inspection, penalty = 'ok') {
   if (phase === 'idle') return;
+  const endedDuringInspection = phase === 'inspection';
   cancelAnimationFrame(raf);
   stopCues();
   phase = 'idle';
   press = null;
+  if (isWcaMode()) {
+    pads.reset();
+    paintPads();
+    const record = wcaRound.pending;
+    record.inspectionMs = endedDuringInspection ? Math.floor(performance.now() - inspectionStarted) : record.inspectionMs;
+    record.centiseconds = centiseconds;
+    record.inspection = inspection;
+    record.penalty = penalty;
+    record.wcaReason = inspection === 'dnf' ? 'inspection'
+      : penalty === 'dnf' ? 'aborted' : centiseconds >= solveLimit ? 'limit' : '';
+    saveWcaRound();
+    paintScramble();
+    return;
+  }
   const mode = timerMode.value;
   const record = {
     id: crypto.randomUUID(),
@@ -777,7 +971,7 @@ function finishAttempt(centiseconds, inspection, penalty = 'ok') {
 }
 
 function pressDown(input) {
-  if (page !== 'timer' || !scramble || press || openPicker) return;
+  if (page !== 'timer' || press || openPicker || (isWcaMode() ? phase === 'idle' : !scramble)) return;
   const now = performance.now();
   if (phase === 'running') {
     finishAttempt(Math.floor((now - solveStarted) / 10), inspectionTiming);
@@ -795,19 +989,49 @@ function pressUp(input) {
   else if (phase === 'inspection' && now - started >= holdMilliseconds) startSolve(now);
 }
 
+function paintPads() {
+  $('wca-pads').querySelectorAll('[data-pad]').forEach((pad) => {
+    pad.dataset.pressed = String(pads.has(pad.dataset.pad));
+  });
+}
+
 surface.addEventListener('pointerdown', (event) => {
+  if (useTwoPads()) {
+    const pad = event.target.closest('[data-pad]');
+    if (phase === 'idle' || event.pointerType !== 'touch' || !pad) return;
+    event.preventDefault();
+    surface.setPointerCapture(event.pointerId);
+    const now = performance.now();
+    const both = pads.down(event.pointerId, pad.dataset.pad, now);
+    paintPads();
+    if (both && phase === 'running') finishAttempt(Math.floor((now - solveStarted) / 10), inspectionTiming);
+    return;
+  }
   if (!event.isPrimary || event.button !== 0) return;
   event.preventDefault();
   surface.setPointerCapture(event.pointerId);
   pressDown(event.pointerId);
 });
-surface.addEventListener('pointerup', (event) => pressUp(event.pointerId));
+surface.addEventListener('pointerup', (event) => {
+  if (!useTwoPads()) {
+    pressUp(event.pointerId);
+    return;
+  }
+  const now = performance.now();
+  const ready = pads.up(event.pointerId, now);
+  paintPads();
+  if (ready && phase === 'inspection') startSolve(now);
+});
 surface.addEventListener('pointercancel', (event) => {
+  if (useTwoPads()) {
+    pads.reset();
+    paintPads();
+  }
   if (press?.input === event.pointerId) press = null;
 });
 surface.addEventListener('contextmenu', (event) => event.preventDefault());
 surface.addEventListener('click', (event) => {
-  if (event.detail !== 0 || !scramble || openPicker) return;
+  if (event.detail !== 0 || openPicker || (isWcaMode() ? phase === 'idle' || useTwoPads() : !scramble)) return;
   const now = performance.now();
   if (phase === 'idle') startInspection(now);
   else if (phase === 'inspection') startSolve(now);
@@ -833,7 +1057,8 @@ document.addEventListener('keydown', (event) => {
   }
   if (event.code !== 'Space' && !(event.code === 'Enter' && event.target === surface)) return;
   const interactive = event.target.closest?.('button, select, input, textarea, a[href], [contenteditable]');
-  if (interactive?.matches('input, textarea, .picker-trigger, [contenteditable]')) return;
+  if (useTwoPads() || interactive?.matches('input, textarea, .picker-trigger, [contenteditable]')
+    || interactive?.closest('#wca-panel')) return;
   event.preventDefault();
   if (!event.repeat) pressDown(event.code);
 });
@@ -842,7 +1067,13 @@ document.addEventListener('keyup', (event) => {
   event.preventDefault();
   pressUp(event.code);
 });
-window.addEventListener('blur', () => { press = null; });
+window.addEventListener('blur', () => {
+  press = null;
+  if (useTwoPads()) {
+    pads.reset();
+    paintPads();
+  }
+});
 
 function navigate() {
   const requested = location.hash.slice(1);
@@ -855,7 +1086,8 @@ function navigate() {
   page = next;
   for (const name of ['timer', 'history', 'stats']) $(`view-${name}`).hidden = name !== page;
   renderRecords();
-  syncControls();
+  if (page === 'timer') paintScramble();
+  else syncControls();
 }
 
 document.addEventListener('click', (event) => {
@@ -872,6 +1104,60 @@ document.addEventListener('click', (event) => {
 $('next-scramble').addEventListener('click', () => {
   finishedRecordId = null;
   nextScramble();
+});
+const savedPadSetting = readStorage(wcaPadKey);
+$('wca-use-pads').checked = savedPadSetting === null ? matchMedia('(pointer: coarse)').matches : savedPadSetting === 'true';
+$('wca-use-pads').addEventListener('change', (event) => {
+  try { localStorage.setItem(wcaPadKey, String(event.target.checked)); } catch { /* The current setting still works. */ }
+});
+$('wca-action').addEventListener('click', wcaAction);
+$('wca-round-view').addEventListener('click', () => {
+  const group = wcaRecords();
+  if (group.length === roundSize) showRoundResults(group);
+});
+$('wca-end').addEventListener('click', () => {
+  $('wca-end-dialog').returnValue = '';
+  $('wca-end-dialog').showModal();
+});
+$('wca-end-dialog').addEventListener('close', (event) => {
+  if (event.target.returnValue !== 'end') return;
+  wcaRound = null;
+  saveWcaRound();
+  paintScramble();
+});
+$('wca-score').addEventListener('cancel', (event) => event.preventDefault());
+$('wca-penalties').addEventListener('click', (event) => {
+  const judgement = event.target.closest('[data-judgement]')?.dataset.judgement;
+  const record = wcaRound.pending;
+  if (!judgement || record.wcaReason) return;
+  const extra = record.manualSeconds ?? 0;
+  if (judgement === 'plus') record.manualSeconds = extra + 2;
+  if (judgement === 'minus') record.manualSeconds = Math.max(0, extra - 2);
+  if (judgement === 'ok') {
+    record.manualSeconds = 0;
+    record.penalty = 'ok';
+  }
+  if (judgement === 'dnf') record.penalty = record.penalty === 'dnf' ? 'ok' : 'dnf';
+  saveWcaRound();
+  paintWcaScore();
+});
+$('wca-penalty-note').addEventListener('input', (event) => {
+  if (!wcaRound?.pending) return;
+  wcaRound.pending.wcaNote = event.target.value.trim();
+  saveWcaRound();
+});
+$('wca-confirm-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const record = wcaRound?.pending;
+  if (!record) return;
+  record.wcaNote = $('wca-penalty-note').value.trim();
+  updateRecords((latest) => latest.some((item) => item.id === record.id) ? latest : [...latest, record]);
+  advanceRound(wcaRound);
+  saveWcaRound();
+  $('wca-score').close();
+  paintScramble();
+  if (hasUnsavedRecords) notifySave('기록을 저장했어요.');
+  if (wcaRound.index === roundSize && wcaRecords().length === roundSize) showRoundResults(wcaRecords());
 });
 $('show-more').addEventListener('click', () => {
   historyLimit += historyChunk;
@@ -928,14 +1214,20 @@ function renderRecordDetail() {
   }
   const automatic = record.inspection === 'dnf' ? ' · 인스펙션 DNF'
     : record.inspection === 'plus2' ? ' · 인스펙션 +2초' : '';
+  const inspection = Number.isFinite(record.inspectionMs) ? ` · 인스펙션 ${(record.inspectionMs / 1000).toFixed(2)}초` : '';
   $('detail-time').textContent = formatTime(resultOf(record));
-  $('detail-meta').textContent = `${modes[record.mode].label} · ${dateFormat.format(new Date(record.date))}${automatic}`;
+  $('detail-meta').textContent = `${modes[record.mode].label} · ${dateFormat.format(new Date(record.date))}${automatic}${inspection}`;
   $('detail-scramble').textContent = record.scramble;
+  const note = [automaticReasons[record.wcaReason], record.wcaNote].filter(Boolean).join(' · ');
+  $('detail-wca-note').textContent = note;
+  $('detail-wca-note').hidden = !note;
   const manual = record.manualSeconds ?? 0;
+  const confirmed = record.mode === 'wca';
   $('penalty-total').textContent = manual ? `+${manual}초` : '0초';
-  $('penalty-minus').disabled = !manual || record.inspection === 'dnf';
-  $('penalty-plus').disabled = record.inspection === 'dnf';
-  $('penalty-dnf').disabled = record.inspection === 'dnf';
+  $('penalty-minus').disabled = !manual || confirmed || record.inspection === 'dnf';
+  $('penalty-plus').disabled = confirmed || record.inspection === 'dnf';
+  $('penalty-dnf').disabled = confirmed || record.inspection === 'dnf';
+  $('delete-record').disabled = confirmed && record.round === wcaRound?.id && wcaRound.index < roundSize;
   $('penalty-dnf').setAttribute('aria-pressed', String(record.penalty === 'dnf'));
   $('delete-record').textContent = deleting ? '삭제 확인' : '기록 삭제';
   $('cancel-delete').hidden = !deleting;

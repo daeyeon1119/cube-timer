@@ -299,6 +299,48 @@ a { color: inherit; text-decoration: none; }
 }
 .is-timing .timer-value { grid-row: 1; }
 
+.is-wca #scramble-section { grid-row: 1; }
+.is-wca .timer-context { grid-row: 3; }
+.is-wca:not(.is-timing) .timer-surface, .is-timing .wca-panel { display: none; }
+.wca-panel {
+  grid-row: 2;
+  align-self: center;
+  justify-self: start;
+  display: grid;
+  gap: 10px;
+  max-width: 40ch;
+  padding-block: 26px;
+}
+.wca-panel h2 { font-size: clamp(23px, 5vw, 31px); font-weight: 650; }
+#wca-guide { color: var(--muted); line-height: 1.55; word-break: keep-all; }
+.wca-setting { display: flex; align-items: center; gap: 8px; min-height: 38px; font-size: 14px; }
+.wca-setting input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
+.wca-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.wca-actions .button { min-height: 44px; padding-inline: 12px; }
+.wca-pads {
+  position: absolute;
+  inset: auto max(16px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  height: clamp(48px, 15svh, 95px);
+}
+.wca-pads [data-pad] {
+  width: min(44%, 250px);
+  border: 1px solid var(--strong-line);
+  border-radius: 4px;
+  background: var(--surface);
+  pointer-events: auto;
+}
+.wca-pads [data-pressed="true"] { border-color: currentColor; background: var(--hover); }
+#wca-score-time[data-dnf="true"] { color: var(--timer-red); }
+.wca-penalties { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 13px; }
+.wca-penalties .button { min-width: 48px; min-height: 44px; }
+.wca-penalties .button[aria-pressed="true"] { background: var(--hover); }
+.wca-penalties .button[data-judgement="dnf"][aria-pressed="true"] { color: var(--timer-red); }
+.wca-note { display: block; margin-bottom: 5px; font-size: 14px; }
+#wca-penalty-note { width: 100%; min-height: 42px; padding: 6px 9px; border: 1px solid var(--strong-line); border-radius: 4px; background: var(--paper); color: var(--text); font: inherit; }
+
 .timer-context {
   display: flex;
   align-items: center;

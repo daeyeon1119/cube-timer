@@ -1,4 +1,4 @@
-import { quantile, resultOf } from './model.mjs?v=3';
+import { quantile, resultOf } from './model.mjs?v=4';
 
 const dayMilliseconds = 86400000;
 const periodDays = 14;

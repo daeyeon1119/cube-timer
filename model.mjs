@@ -3,6 +3,7 @@ export const modes = {
   single: { label: '싱글', size: 1 },
   ao5: { label: '5회', size: 5 },
   ao12: { label: '12회', size: 12 },
+  wca: { label: 'WCA 실전', size: 5 },
 };
 
 export const solveLimit = 60000;

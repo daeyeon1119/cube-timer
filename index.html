@@ -11,8 +11,8 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-  <link rel="stylesheet" href="./styles.css?v=16">
-  <script type="module" src="./app.mjs?v=17"></script>
+  <link rel="stylesheet" href="./styles.css?v=17">
+  <script type="module" src="./app.mjs?v=18"></script>
 </head>
 <body>
   <header class="site-header">
@@ -33,7 +33,7 @@
   <main class="shell">
     <section id="view-timer" class="view" aria-labelledby="timer-title">
       <h1 class="visually-hidden" id="timer-title">연습 타이머</h1>
-      <section class="scramble-section" aria-labelledby="scramble-title">
+      <section class="scramble-section" id="scramble-section" aria-labelledby="scramble-title">
         <div class="section-head">
           <h2 id="scramble-title">3×3×3 스크램블</h2>
           <button class="button text-button" id="next-scramble" type="button">다시 섞기</button>
@@ -47,6 +47,21 @@
         </div>
       </section>
 
+      <section class="wca-panel" id="wca-panel" aria-labelledby="wca-heading" hidden>
+        <p class="muted" id="wca-progress"></p>
+        <h2 id="wca-heading">3×3 실전 라운드</h2>
+        <p id="wca-guide"></p>
+        <label class="wca-setting" id="wca-pad-setting">
+          <input type="checkbox" id="wca-use-pads">
+          양손 터치로 시작·종료
+        </label>
+        <div class="wca-actions">
+          <button class="button" id="wca-action" type="button">라운드 시작</button>
+          <button class="button text-button" id="wca-round-view" type="button" hidden>기록지 보기</button>
+          <button class="button text-button" id="wca-end" type="button" hidden>라운드 중단</button>
+        </div>
+      </section>
+
       <button class="timer-surface" id="timer-surface" type="button" aria-label="타이머. 누르면 15초 인스펙션 시작">
         <span class="visually-hidden" id="timer-status" role="status"></span>
         <span class="timer-value" id="time">
@@ -56,6 +71,9 @@
         <span class="timer-instruction">
           <span id="timer-instruction">누르면 15초 인스펙션 시작</span>
           <kbd>Space</kbd>
+        </span>
+        <span class="wca-pads" id="wca-pads" aria-hidden="true" hidden>
+          <span data-pad="left"></span><span data-pad="right"></span>
         </span>
       </button>
 
@@ -194,6 +212,37 @@
     </section>
   </main>
 
+  <dialog id="wca-score" aria-labelledby="wca-score-title">
+    <header class="dialog-head">
+      <h2 id="wca-score-title" tabindex="-1" autofocus></h2>
+    </header>
+    <p class="detail-time" id="wca-score-time"></p>
+    <p class="detail-meta" id="wca-score-equation"></p>
+    <p class="detail-meta" id="wca-score-inspection"></p>
+    <div class="wca-penalties" id="wca-penalties" role="group" aria-label="큐브 판정">
+      <button class="button" type="button" data-judgement="ok" aria-pressed="true">정상</button>
+      <button class="button" type="button" data-judgement="minus" aria-label="추가 페널티 2초 빼기">−2</button>
+      <button class="button" type="button" data-judgement="plus" aria-label="페널티 2초 추가">+2</button>
+      <button class="button" type="button" data-judgement="dnf" aria-pressed="false">DNF</button>
+    </div>
+    <form id="wca-confirm-form">
+      <label class="wca-note" for="wca-penalty-note">판정 메모 <span class="muted">(선택)</span></label>
+      <input id="wca-penalty-note" type="text" maxlength="90">
+      <div class="result-actions">
+        <button class="button" type="submit">기록 확인</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="wca-end-dialog" aria-labelledby="wca-end-title">
+    <header class="dialog-head"><h2 id="wca-end-title">라운드를 중단할까요?</h2></header>
+    <p>확인한 시도는 기록에 남습니다.</p>
+    <form class="result-actions wca-actions" method="dialog">
+      <button class="button" value="cancel" autofocus>계속 연습</button>
+      <button class="button danger" value="end">라운드 중단</button>
+    </form>
+  </dialog>
+
   <dialog id="round-dialog" aria-labelledby="round-dialog-title">
     <header class="dialog-head">
       <h2 id="round-dialog-title" tabindex="-1" autofocus></h2>
@@ -237,6 +286,7 @@
     <p class="detail-time" id="detail-time"></p>
     <p class="detail-meta" id="detail-meta"></p>
     <p class="detail-scramble" id="detail-scramble"></p>
+    <p class="detail-meta" id="detail-wca-note" hidden></p>
     <div class="penalties" role="group" aria-label="기록 판정">
       <span class="muted">추가 페널티</span>
       <button class="button" type="button" id="penalty-minus" aria-label="페널티 2초 빼기">−</button>
