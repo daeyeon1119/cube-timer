@@ -1,5 +1,5 @@
 import { currentRound, formatTime, inspectionPenalty, modes, penaltySeconds, resultOf, solveLimit, summarize, trimmedAverage } from './model.mjs';
-import { drawChart } from './chart.mjs?v=3';
+import { drawChart } from './chart.mjs?v=4';
 
 const $ = (id) => document.getElementById(id);
 const modeDescriptions = {

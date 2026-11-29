@@ -26,6 +26,7 @@ export function drawChart(canvas, empty, times, averages, startIndex) {
   const bottom = height - 30;
   const x = (index) => times.length === 1 ? (left + right) / 2 : left + index / (times.length - 1) * (right - left);
   const y = (seconds) => bottom - (seconds - low) / (high - low) * (bottom - top);
+  const isolatedHalfWidth = Math.min(4, (right - left) / Math.max(1, times.length - 1) / 3);
   const gridRows = 4;
   const palette = getComputedStyle(canvas);
   const gridColor = palette.getPropertyValue('--line').trim();
@@ -57,7 +58,6 @@ export function drawChart(canvas, empty, times, averages, startIndex) {
 
   function plot(values, color, lineWidth) {
     context.strokeStyle = color;
-    context.fillStyle = color;
     context.lineWidth = lineWidth;
     context.beginPath();
     let connected = false;
@@ -66,19 +66,18 @@ export function drawChart(canvas, empty, times, averages, startIndex) {
         connected = false;
         return;
       }
-      if (connected) context.lineTo(x(index), y(time / 100));
-      else context.moveTo(x(index), y(time / 100));
+      const plotX = x(index);
+      const plotY = y(time / 100);
+      if (connected) {
+        context.lineTo(plotX, plotY);
+      } else if (Number.isFinite(values[index + 1])) {
+        context.moveTo(plotX, plotY);
+      } else {
+        context.moveTo(Math.max(left, plotX - isolatedHalfWidth), plotY);
+        context.lineTo(Math.min(right, plotX + isolatedHalfWidth), plotY);
+      }
       connected = true;
     });
     context.stroke();
-    const pointSize = 2.8;
-    values.forEach((time, index) => {
-      if (!Number.isFinite(time)) return;
-      const isolated = !Number.isFinite(values[index - 1]) && !Number.isFinite(values[index + 1]);
-      if (values.length > 50 && !isolated) return;
-      context.beginPath();
-      context.arc(x(index), y(time / 100), pointSize, 0, Math.PI * 2);
-      context.fill();
-    });
   }
 }
