@@ -56,15 +56,30 @@ function bestValue(values) {
   }, null);
 }
 
+function quantile(sorted, probability) {
+  if (!sorted.length) return null;
+  const rank = (sorted.length - 1) * probability;
+  const index = Math.floor(rank);
+  const fraction = rank - index;
+  return sorted[index] + fraction * (sorted[Math.ceil(rank)] - sorted[index]);
+}
+
+export function compareRecent(times, size) {
+  if (times.length < size * 2) return null;
+  const previous = times.slice(-size * 2, -size);
+  const recent = times.slice(-size);
+  return [previous, recent].map((period) => {
+    const completed = period.filter(Number.isFinite).sort((a, b) => a - b);
+    return { median: quantile(completed, .5), count: completed.length };
+  });
+}
+
 export function summarize(records) {
   const times = records.map(resultOf);
   const valid = times.filter(Number.isFinite);
   const sorted = [...valid].sort((a, b) => a - b);
   const mean = valid.length ? valid.reduce((total, value) => total + value, 0) / valid.length : null;
-  const mid = Math.floor(sorted.length / 2);
-  const median = sorted.length
-    ? (sorted[mid] + sorted[Math.floor((sorted.length - 1) / 2)]) / 2
-    : null;
+  const median = quantile(sorted, .5);
   const deviation = mean === null ? null : Math.sqrt(
     valid.reduce((total, value) => total + (value - mean) ** 2, 0) / valid.length,
   );
@@ -76,6 +91,7 @@ export function summarize(records) {
     best: bestValue(valid),
     mean,
     median,
+    middleHalf: sorted.length > 1 ? [quantile(sorted, .25), quantile(sorted, .75)] : null,
     deviation,
     latest5: ao5.at(-1) ?? null,
     best5: bestValue(ao5),

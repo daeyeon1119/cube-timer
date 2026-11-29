@@ -1,4 +1,4 @@
-import { currentRound, formatTime, inspectionPenalty, modes, penaltySeconds, resultOf, solveLimit, summarize, trimmedAverage } from './model.mjs';
+import { compareRecent, currentRound, formatTime, inspectionPenalty, modes, penaltySeconds, resultOf, solveLimit, summarize, trimmedAverage } from './model.mjs?v=2';
 import { drawChart } from './chart.mjs?v=4';
 
 const $ = (id) => document.getElementById(id);
@@ -16,6 +16,7 @@ const dateFormat = new Intl.DateTimeFormat('ko-KR', {
   month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
 });
 const historyChunk = 30;
+const recentWindowSize = 12;
 
 function readStorage(key) {
   try {
@@ -333,23 +334,61 @@ function renderStats() {
     const row = element('tr');
     const title = element('th', '', label);
     title.scope = 'row';
-    row.append(title, element('td', '', formatTime(latest)), element('td', '', formatTime(best)));
+    row.append(title);
+    for (const time of [latest, best]) {
+      const cell = row.insertCell();
+      cell.textContent = formatTime(time);
+      cell.dataset.dnf = String(time === Infinity);
+    }
     return row;
   }));
+  const completed = stats.count - stats.dnf;
   const values = [
-    ['완주 평균', formatTime(stats.mean)],
     ['중앙값', formatTime(stats.median)],
+    ['완주 평균', formatTime(stats.mean)],
+    ['중간 50% 범위', stats.middleHalf?.map(formatTime).join(' ~ ') ?? '—'],
     ['표준편차', stats.deviation === null ? '—' : `${(stats.deviation / 100).toFixed(2)}초`],
-    ['완주', `${stats.count - stats.dnf}/${stats.count}`],
+    ['완주율', stats.count ? `${(completed / stats.count * 100).toFixed(1)}%` : '—', `${completed}/${stats.count}`],
     ['DNF', `${stats.dnf}회`],
-    ['완주율', stats.count ? `${((1 - stats.dnf / stats.count) * 100).toFixed(1)}%` : '—'],
   ];
-  $('analysis').replaceChildren(...values.map(([label, value]) => {
+  $('analysis').replaceChildren(...values.map(([label, value, detail]) => {
     const item = element('div');
-    item.append(element('dt', '', label), element('dd', '', value));
+    const result = element('dd', '', value);
+    if (detail) result.append(' ', element('small', 'stats-count', `(${detail})`));
+    item.append(element('dt', '', label), result);
     return item;
   }));
+  renderRecentComparison(stats.times);
   paintChart();
+}
+
+function renderRecentComparison(times) {
+  const windows = compareRecent(times, recentWindowSize);
+  const summary = $('recent-summary');
+  $('recent-comparison').hidden = !windows;
+  if (!windows) {
+    summary.textContent = `기록이 ${recentWindowSize * 2}회 쌓이면 두 구간을 비교합니다.`;
+    return;
+  }
+
+  const [previous, recent] = windows;
+  const labels = [`그전 ${recentWindowSize}회`, `최근 ${recentWindowSize}회`];
+  $('recent-rows').replaceChildren(...windows.map(({ median, count }, index) => {
+    const row = element('tr');
+    const title = element('th', '', labels[index]);
+    title.scope = 'row';
+    row.append(title, element('td', '', formatTime(median)), element('td', '', `${count}/${recentWindowSize}`));
+    return row;
+  }));
+  if (previous.median === null || recent.median === null) {
+    summary.textContent = '두 구간에 완주 기록이 있으면 중앙값 차이를 표시합니다.';
+    return;
+  }
+  const delta = Math.round(recent.median) - Math.round(previous.median);
+  const direction = delta < 0 ? '빠름' : '느림';
+  summary.textContent = delta
+    ? `최근 중앙값이 ${(Math.abs(delta) / 100).toFixed(2)}초 ${direction}`
+    : '두 구간의 중앙값이 같음';
 }
 
 function paintChart() {
