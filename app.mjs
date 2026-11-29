@@ -1,5 +1,5 @@
 import { compareRecent, currentRound, formatTime, inspectionPenalty, modes, penaltySeconds, resultOf, solveLimit, summarize, trimmedAverage } from './model.mjs?v=3';
-import { drawChart } from './chart.mjs?v=4';
+import { drawChart } from './chart.mjs?v=5';
 import { analyzeTraining, minimumBootstrapDays, minimumTrendDays } from './training.mjs?v=1';
 
 const $ = (id) => document.getElementById(id);
@@ -10,6 +10,7 @@ const modeDescriptions = {
   ao12: '세트 평균 Ao12',
 };
 const nav = [...document.querySelectorAll('[data-page]')];
+const statsTabs = [...$('stats-tabs').querySelectorAll('[role="tab"]')];
 const storageKey = 'cube-timer.records.v1';
 const modeKey = 'cube-timer.mode.v1';
 const goalKey = 'cube-timer.goal.v1';
@@ -331,6 +332,7 @@ function renderStats() {
   const visible = filteredRecords(statsMode.value);
   stats = summarize(visible);
   $('stat-details').hidden = stats.count === 0;
+  $('stats-empty').hidden = stats.count > 0;
   const comparisons = [
     ['싱글', stats.times.at(-1), stats.best],
     ['Ao5', stats.latest5, stats.best5],
@@ -365,8 +367,19 @@ function renderStats() {
     return item;
   }));
   renderRecentComparison(stats.times);
-  if ($('training-analysis').open) renderTraining(visible);
+  if (!$('training-analysis').hidden) renderTraining(visible);
   paintChart();
+}
+
+function selectStatsTab(tab) {
+  for (const button of statsTabs) {
+    const selected = button === tab;
+    button.setAttribute('aria-selected', String(selected));
+    button.tabIndex = selected ? 0 : -1;
+    $(button.getAttribute('aria-controls')).hidden = !selected;
+  }
+  if (tab.id === 'stats-tab-chart') paintChart();
+  if (tab.id === 'stats-tab-training') renderTraining(filteredRecords(statsMode.value));
 }
 
 function renderRecentComparison(times) {
@@ -405,6 +418,8 @@ function formatPercentagePoints(difference) {
 }
 
 function renderTraining(visible) {
+  $('training-content').hidden = visible.length === 0;
+  $('training-empty').hidden = visible.length > 0;
   const analysis = analyzeTraining(visible, goal, recentWindowSize);
   if (!analysis) return;
   const { periods, interval, superiority, trendDays, weeklyTrend } = analysis;
@@ -444,7 +459,7 @@ function renderTraining(visible) {
 }
 
 function paintChart() {
-  if (page !== 'stats' || !stats) return;
+  if (page !== 'stats' || $('stats-chart-panel').hidden || !stats) return;
   const count = chartRange.value ?? stats.count;
   const start = Math.max(0, stats.count - count);
   drawChart($('chart'), $('chart-empty'), stats.times.slice(start), stats.ao5.slice(start), start);
@@ -863,8 +878,23 @@ $('training-goal-form').addEventListener('submit', (event) => {
   try { localStorage.setItem(goalKey, String(goal)); } catch { /* The current setting still works. */ }
   renderTraining(filteredRecords(statsMode.value));
 });
-$('training-analysis').addEventListener('toggle', (event) => {
-  if (event.target.open && page === 'stats') renderTraining(filteredRecords(statsMode.value));
+$('stats-tabs').addEventListener('click', (event) => {
+  if (statsTabs.includes(event.target)) selectStatsTab(event.target);
+});
+$('stats-tabs').addEventListener('keydown', (event) => {
+  const index = statsTabs.indexOf(event.target);
+  if (index < 0) return;
+  const destinations = {
+    ArrowLeft: (index + statsTabs.length - 1) % statsTabs.length,
+    ArrowRight: (index + 1) % statsTabs.length,
+    Home: 0,
+    End: statsTabs.length - 1,
+  };
+  if (!Object.hasOwn(destinations, event.key)) return;
+  event.preventDefault();
+  const tab = statsTabs[destinations[event.key]];
+  selectStatsTab(tab);
+  tab.focus();
 });
 new ResizeObserver(paintChart).observe($('chart-wrap'));
 window.addEventListener('hashchange', navigate);

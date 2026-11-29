@@ -1,8 +1,8 @@
 const scope = self.registration.scope;
 const cachePrefix = `cube-timer-shell:${scope}:`;
-const cacheName = `${cachePrefix}v14`;
+const cacheName = `${cachePrefix}v15`;
 const assets = [
-  './', './index.html', './styles.css?v=13', './app.mjs?v=14', './model.mjs?v=3', './chart.mjs?v=4', './training.mjs?v=1',
+  './', './index.html', './styles.css?v=14', './app.mjs?v=15', './model.mjs?v=3', './chart.mjs?v=5', './training.mjs?v=1',
   './scramble-worker.js?v=6', './vendor/lib/cube.js', './vendor/lib/solve.js',
   './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable.png',
   './apple-touch-icon.png', './inspection-8.wav', './inspection-12.wav',

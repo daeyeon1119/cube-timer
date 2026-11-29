@@ -9,7 +9,6 @@
   --hover: #e4e9e2;
   --accent: #25483e;
   --warning: #895324;
-  --chart-average: #405e94;
   --danger: #9e362f;
   --timer-red: #d81129;
   --nav-height: 0px;
@@ -338,42 +337,72 @@ a { color: inherit; text-decoration: none; }
 .time-link { min-height: 38px; margin-left: -4px; padding-inline: 3px; text-decoration: underline; text-underline-offset: 3px; }
 .more-button { display: flex; margin: 16px auto 0; }
 
-.chart-section { margin-bottom: 24px; }
-.chart-wrap { margin-block: 10px 8px; border-block: 1px solid var(--line); }
-#chart { display: block; width: 100%; height: 264px; }
-.chart-legend { display: flex; gap: 14px; color: var(--muted); font-size: 12px; }
+#view-stats {
+  --stats-ink: #17221b;
+  --stats-label: #35443a;
+  --stats-rule: #b6c1b7;
+  --stats-grid: #c8d0c9;
+  --stats-chart-record: #1d493d;
+  --stats-chart-average: #284e98;
+  color: var(--stats-ink);
+}
+.stats-tabs {
+  display: flex;
+  gap: 24px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--stats-rule);
+}
+.stats-tabs button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--stats-label);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.stats-tabs button[aria-selected="true"] { border-color: var(--stats-chart-record); color: var(--stats-ink); font-weight: 750; }
+.stats-panel .empty { color: var(--stats-label); font-size: 15px; }
+.chart-head h2 { font-size: 19px; font-weight: 750; }
+.chart-wrap { margin-top: 12px; border-block: 1px solid var(--stats-rule); background: #fafbf9; }
+.chart-wrap .empty { padding-inline: 14px; }
+#chart { display: block; width: 100%; height: clamp(252px, 46svh, 362px); }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--stats-label); font-size: 14px; font-weight: 600; }
 .chart-legend span { display: inline-flex; align-items: center; gap: 5px; }
-.chart-legend i { width: 12px; height: 2px; background: var(--accent); }
-.chart-legend span:nth-child(2) i { background: var(--chart-average); }
+.chart-legend i { width: 18px; height: 3px; background: var(--stats-chart-record); }
+.chart-legend span:nth-child(2) i { background: var(--stats-chart-average); }
 .stat-tables { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 28px; }
-.stats-heading { margin-bottom: 10px; font-size: 16px; }
-.comparison-table th, .comparison-table td { padding-block: 12px; }
-.comparison-table thead th { font-size: 13px; }
-.comparison-table tbody th { color: var(--text); font-size: 14px; }
-.comparison-table td { text-align: right; font: 580 18px/1.25 var(--numbers); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stats-heading { margin-bottom: 12px; font-size: 19px; font-weight: 750; }
+.comparison-table { border-top: 1px solid var(--stats-rule); }
+.comparison-table th, .comparison-table td { padding-block: 11px; border-color: var(--stats-rule); }
+.comparison-table thead th { color: var(--stats-label); font-size: 14px; font-weight: 700; }
+.comparison-table tbody th { color: var(--stats-ink); font-size: 15px; }
+.comparison-table td { text-align: right; font: 680 20px/1.25 var(--numbers); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .comparison-table th:not(:first-child) { text-align: right; }
+.record-comparison :is(th, td):not(:first-child) { width: 32%; }
 .record-comparison :is(th, td):last-child { padding-inline-end: 12px; background: var(--surface); }
-.record-comparison td:last-child { color: var(--accent); }
+.record-comparison td:last-child { color: var(--stats-chart-record); }
 .comparison-table td[data-dnf="true"] { color: var(--timer-red); }
 .analysis-list { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); column-gap: 13px; }
 .analysis-list > div { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; padding-block: 10px; border-bottom: 1px solid var(--line); }
 .analysis-list dt { color: var(--muted); font-size: 12px; }
 .analysis-list dd { font: 580 17px/1.25 var(--numbers); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.stats-summary { grid-template-columns: 1fr; }
-.stats-summary > div { gap: 12px; padding-block: 11px; }
-.stats-summary dt { color: var(--text); font-size: 14px; }
-.stats-count { margin-inline-start: 7px; color: var(--muted); font-size: 12px; font-weight: 500; }
-.stats-recent { margin-top: 24px; }
-.stats-recent p { margin-bottom: 8px; }
-.training-analysis { margin-top: 24px; border-block: 1px solid var(--line); }
-.training-analysis > summary { padding-block: 13px; font-size: 16px; font-weight: 650; cursor: pointer; }
-.training-content { display: grid; gap: 20px; padding-block: 2px 16px; }
-.training-content h3 { margin: 0; font-size: 15px; font-weight: 650; }
+.stats-summary { grid-template-columns: 1fr; border-color: var(--stats-rule); }
+.stats-summary > div { gap: 12px; padding-block: 11px; border-color: var(--stats-rule); }
+.stats-summary dt { color: var(--stats-ink); font-size: 15px; }
+.stats-summary dd { color: var(--stats-ink); font-size: 19px; font-weight: 680; white-space: normal; text-align: end; }
+.stats-count { margin-inline-start: 3px; color: var(--stats-label); font-size: 13px; font-weight: 550; white-space: nowrap; }
+.stats-recent { margin-top: 28px; }
+.stats-change { margin-bottom: 10px; color: var(--stats-label); font-size: 15px; font-weight: 650; line-height: 1.5; }
+.training-content { display: grid; gap: 26px; }
 .training-goal { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 10px; }
-.training-goal label { font-size: 13px; }
+.training-goal label { font-size: 15px; font-weight: 600; }
 .training-goal input {
-  width: 6em;
-  min-height: 40px;
+  width: 5.6em;
+  min-height: 44px;
   padding: 6px 9px;
   border: 1px solid var(--strong-line);
   border-radius: 4px;
@@ -382,17 +411,24 @@ a { color: inherit; text-decoration: none; }
   font: inherit;
   font-variant-numeric: tabular-nums;
 }
-.training-table td { font-size: 16px; }
+.training-goal .button { min-height: 44px; font-size: 14px; }
+.training-table td { font-size: 19px; }
 .training-table thead th { white-space: nowrap; }
-.training-date { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; font-weight: 500; }
-.training-value { margin-block: 7px 3px; font-size: 16px; font-weight: 620; font-variant-numeric: tabular-nums; }
-.training-measures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.training-date { display: block; margin-top: 3px; color: var(--stats-label); font-size: 12px; font-weight: 500; }
+.training-value { margin-block: 9px 5px; font-size: 22px; font-weight: 720; font-variant-numeric: tabular-nums; }
+#training-goal-change { margin-top: 12px; font-size: 18px; }
+.training-content .muted { color: var(--stats-label); font-size: 14px; }
+.training-measures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 28px; }
+.training-measures section { padding-top: 14px; border-top: 1px solid var(--stats-rule); }
+.training-measures .stats-heading { margin-bottom: 0; }
 .training-note.analysis-note { margin: 0; }
 .training-note a { text-decoration: underline; text-underline-offset: 2px; }
 .analysis-note, .muted { color: var(--muted); font-size: 13px; line-height: 1.55; }
 .analysis-note { margin-top: 16px; }
 .analysis-note summary { min-height: 35px; width: fit-content; padding-block: 7px; cursor: pointer; }
 .analysis-note p { max-width: 58ch; margin-top: 5px; }
+.stats-panel .analysis-note { color: var(--stats-label); font-size: 14px; }
+.stats-panel .analysis-note summary { min-height: 44px; padding-block: 10px; font-weight: 650; }
 
 dialog {
   width: min(400px, calc(100% - 30px));
@@ -480,8 +516,9 @@ dialog p:last-child { margin-bottom: 0; }
   .page-head { margin-bottom: 12px; }
   .history-table th, .history-table td { padding-inline: 4px; }
   .history-table td { font-size: 12px; }
-  #chart { height: 206px; }
-  .stat-tables { grid-template-columns: 1fr; gap: 24px; }
+  .stats-tabs { margin-bottom: 20px; }
+  .comparison-table th, .comparison-table td { padding-inline: 5px; }
+  .stat-tables { grid-template-columns: 1fr; gap: 28px; }
   .training-measures { grid-template-columns: 1fr; }
 }
 @media (pointer: coarse) {
