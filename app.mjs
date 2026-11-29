@@ -49,13 +49,15 @@ function readRecords() {
 }
 
 let records = readRecords() ?? [];
-let wcaRound = restoreRound(readStorage(wcaRoundKey), records);
+const savedWcaRound = readStorage(wcaRoundKey);
+let wcaRound = restoreRound(savedWcaRound, records);
 let hasUnsavedRecords = false;
 const savedMode = readStorage(modeKey);
 const initialMode = Object.hasOwn(modes, savedMode) ? savedMode : 'practice';
 let openPicker = null;
 let page = 'timer';
 let historyLimit = historyChunk;
+let historySelection = null;
 let detailId = null;
 let deleting = false;
 let stats;
@@ -103,6 +105,16 @@ function notifySave(message) {
   toast(hasUnsavedRecords ? '기기 저장 공간에 접근할 수 없어 이번 변경은 열린 화면에만 반영됐어요.' : message);
 }
 
+function deleteRecords(ids) {
+  let count = 0;
+  updateRecords((latest) => {
+    const kept = latest.filter((record) => !ids.has(record.id));
+    count = latest.length - kept.length;
+    return kept;
+  });
+  notifySave(count ? `기록 ${count}개를 삭제했어요.` : '이미 삭제된 기록이에요.');
+}
+
 const modeChoices = Object.entries(modes).map(([key, { label }]) => [key, label]);
 const filterChoices = [['all', '전체 모드'], ...modeChoices];
 const timerMode = createPicker('timer-mode', '연습 모드',
@@ -114,6 +126,7 @@ const timerMode = createPicker('timer-mode', '연습 모드',
   });
 const historyMode = createPicker('history-mode', '연습 모드', filterChoices, 'all', () => {
   historyLimit = historyChunk;
+  historySelection = null;
   renderHistory();
 });
 const statsMode = createPicker('stats-mode', '연습 모드', filterChoices, 'all', renderStats);
@@ -301,12 +314,28 @@ function showSingleResult(record) {
   $('single-dialog').showModal();
 }
 
+function syncHistorySelection() {
+  const count = historySelection?.size ?? 0;
+  $('history-select').textContent = historySelection ? '취소' : '선택';
+  $('history-bulk-delete').hidden = !historySelection;
+  $('history-bulk-delete').disabled = count === 0;
+  $('history-bulk-delete').textContent = count ? `${count}개 삭제` : '선택 삭제';
+}
+
 function renderHistory() {
   const visible = filteredRecords(historyMode.value);
   const history = $('history');
-  $('history-count').hidden = visible.length === 0;
+  if (!visible.length) historySelection = null;
+  if (historySelection?.size) {
+    const visibleIds = new Set(visible.map((record) => record.id));
+    for (const id of historySelection) {
+      if (!visibleIds.has(id)) historySelection.delete(id);
+    }
+  }
+  $('history-toolbar').hidden = visible.length === 0;
   $('history-count').textContent = `${visible.length}회`;
   $('show-more').hidden = historyLimit >= visible.length;
+  syncHistorySelection();
   if (!visible.length) {
     history.replaceChildren(element('p', 'empty', records.length ? '이 모드에 기록이 없습니다.' : '저장된 기록이 없습니다.'));
     return;
@@ -314,7 +343,7 @@ function renderHistory() {
   const table = element('table', 'history-table');
   table.setAttribute('aria-label', '저장된 연습 기록');
   const head = table.createTHead().insertRow();
-  ['#', '시간', '모드', '일시'].forEach((title) => {
+  [historySelection ? '선택' : '#', '시간', '모드', '일시'].forEach((title) => {
     const column = element('th', '', title);
     column.scope = 'col';
     head.append(column);
@@ -322,14 +351,33 @@ function renderHistory() {
   const body = table.createTBody();
   visible.slice(-historyLimit).reverse().forEach((record, index) => {
     const row = body.insertRow();
-    row.insertCell().textContent = visible.length - index;
-    const button = element('button', 'button time-link');
-    button.type = 'button';
-    button.dataset.record = record.id;
+    const position = visible.length - index;
+    const numberCell = row.insertCell();
+    const timeCell = row.insertCell();
     const result = timeNode(record);
-    button.append(result);
-    button.setAttribute('aria-label', `${visible.length - index}번째 기록 ${result.textContent} 상세 보기`);
-    row.insertCell().append(button);
+    if (historySelection) {
+      const target = element('label', 'history-check');
+      const checkbox = element('input');
+      checkbox.type = 'checkbox';
+      checkbox.id = `history-select-${index}`;
+      checkbox.value = record.id;
+      checkbox.checked = historySelection.has(record.id);
+      checkbox.setAttribute('aria-label', `${position}번째 기록 ${result.textContent} 선택`);
+      target.append(checkbox);
+      numberCell.append(target);
+      const time = element('label', 'history-select-time');
+      time.htmlFor = checkbox.id;
+      time.append(result);
+      timeCell.append(time);
+    } else {
+      numberCell.textContent = position;
+      const button = element('button', 'button time-link');
+      button.type = 'button';
+      button.dataset.record = record.id;
+      button.append(result);
+      button.setAttribute('aria-label', `${position}번째 기록 ${result.textContent} 상세 보기`);
+      timeCell.append(button);
+    }
     row.insertCell().textContent = modes[record.mode].label;
     row.insertCell().textContent = dateFormat.format(new Date(record.date));
   });
@@ -539,10 +587,11 @@ function paintWcaPanel() {
   if (panel.hidden || phase !== 'idle') return;
   const stage = wcaStage();
   const setup = stage === 'start' || stage === 'complete';
+  const hasCompleteRound = stage === 'complete' && wcaRecords().length === roundSize;
   const action = $('wca-action');
   $('wca-pad-setting').hidden = !setup;
   $('wca-end').hidden = setup || stage === 'score';
-  $('wca-round-view').hidden = stage !== 'complete' || wcaRecords().length !== roundSize;
+  $('wca-round-view').hidden = !hasCompleteRound;
   $('wca-progress').textContent = setup ? '3×3 · Ao5' : `시도 ${wcaRound.index + 1} / ${roundSize}`;
   const [heading, guide, button] = {
     start: ['WCA 실전 라운드', '다섯 번의 시도마다 큐브를 섞고, 판정과 기록 확인을 마칩니다.', '라운드 시작'],
@@ -552,7 +601,8 @@ function paintWcaPanel() {
       ? '준비를 누른 뒤 8초·12초 음성으로 시간을 가늠하세요. 아래 좌우 패드에 두 손을 댔다가 초록색에 떼고, 다 풀면 두 손을 다시 올리세요.'
       : '준비를 누른 뒤 8초·12초 음성으로 시간을 가늠하세요. 길게 눌러 초록색에 떼고, 다 풀면 화면을 누르세요.', '준비'],
     score: ['판정 대기', '기록을 확인하면 다음 시도로 넘어갑니다.', '기록 확인'],
-    complete: ['라운드 완료', '다섯 시도를 마쳤습니다.', '새 라운드'],
+    complete: ['라운드 완료', hasCompleteRound
+      ? '다섯 시도를 마쳤습니다.' : '라운드에서 삭제된 기록이 있습니다.', '새 라운드'],
   }[stage];
   $('wca-heading').textContent = heading;
   $('wca-guide').textContent = guide;
@@ -1083,6 +1133,10 @@ function navigate() {
     return;
   }
   closePicker();
+  if (next !== 'history') {
+    historySelection = null;
+    if ($('history-delete-dialog').open) $('history-delete-dialog').close();
+  }
   page = next;
   for (const name of ['timer', 'history', 'stats']) $(`view-${name}`).hidden = name !== page;
   renderRecords();
@@ -1163,6 +1217,32 @@ $('show-more').addEventListener('click', () => {
   historyLimit += historyChunk;
   renderHistory();
 });
+$('history-select').addEventListener('click', () => {
+  historySelection = historySelection ? null : new Set();
+  renderHistory();
+});
+$('history').addEventListener('change', (event) => {
+  const checkbox = event.target;
+  if (!historySelection || checkbox.type !== 'checkbox') return;
+  if (checkbox.checked) historySelection.add(checkbox.value);
+  else historySelection.delete(checkbox.value);
+  syncHistorySelection();
+});
+$('history-bulk-delete').addEventListener('click', () => {
+  if (!historySelection?.size) return;
+  $('history-delete-title').textContent = `기록 ${historySelection.size}개를 삭제할까요?`;
+  $('history-delete-dialog').showModal();
+});
+$('history-delete-form').addEventListener('submit', (event) => {
+  if (event.submitter?.value !== 'delete') return;
+  event.preventDefault();
+  const selection = historySelection;
+  historySelection = null;
+  $('history-delete-dialog').close();
+  if (!selection?.size) return;
+  deleteRecords(selection);
+  if (!$('history-toolbar').hidden) $('history-select').focus();
+});
 const goalInput = $('training-goal');
 goalInput.value = (goal / 100).toFixed(2);
 $('training-goal-form').addEventListener('submit', (event) => {
@@ -1227,7 +1307,6 @@ function renderRecordDetail() {
   $('penalty-minus').disabled = !manual || confirmed || record.inspection === 'dnf';
   $('penalty-plus').disabled = confirmed || record.inspection === 'dnf';
   $('penalty-dnf').disabled = confirmed || record.inspection === 'dnf';
-  $('delete-record').disabled = confirmed && record.round === wcaRound?.id && wcaRound.index < roundSize;
   $('penalty-dnf').setAttribute('aria-pressed', String(record.penalty === 'dnf'));
   $('delete-record').textContent = deleting ? '삭제 확인' : '기록 삭제';
   $('cancel-delete').hidden = !deleting;
@@ -1255,9 +1334,8 @@ $('delete-record').addEventListener('click', () => {
     renderRecordDetail();
     return;
   }
-  updateRecords((latest) => latest.filter((record) => record.id !== detailId));
   $('record-dialog').close();
-  notifySave('기록을 삭제했어요.');
+  deleteRecords(new Set([detailId]));
 });
 $('cancel-delete').addEventListener('click', () => {
   deleting = false;
@@ -1286,6 +1364,7 @@ $('install').addEventListener('click', async () => {
   $('install-dialog').showModal();
 });
 
+if (wcaRound && JSON.stringify(wcaRound) !== savedWcaRound) saveWcaRound();
 navigate();
 nextScramble();
 if ('serviceWorker' in navigator) {

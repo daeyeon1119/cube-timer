@@ -367,7 +367,11 @@ a { color: inherit; text-decoration: none; }
 
 .page-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
 .empty { color: var(--muted); font-size: 14px; line-height: 1.55; padding-block: 20px; }
-.history-count { color: var(--muted); font-size: 13px; margin-bottom: 7px; }
+.history-toolbar, .history-actions { display: flex; align-items: center; gap: 8px; }
+.history-toolbar { justify-content: space-between; padding-block: 4px; background: var(--paper); }
+.history-toolbar:has(#history-bulk-delete:not([hidden])) { position: sticky; inset-block-start: 0; z-index: 1; }
+.history-actions .button { min-height: 44px; }
+.history-count { color: var(--muted); font-size: 13px; }
 .history-table, .comparison-table { width: 100%; border-collapse: collapse; text-align: left; }
 .history-table th, .history-table td, .comparison-table th, .comparison-table td { padding: 7px 10px; border-bottom: 1px solid var(--line); }
 .history-table thead, .comparison-table thead { border-top: 1px solid var(--line); }
@@ -376,6 +380,10 @@ a { color: inherit; text-decoration: none; }
 .history-table th:first-child, .history-table td:first-child, .comparison-table th:first-child { padding-inline-start: 0; }
 .history-table th:last-child, .history-table td:last-child, .comparison-table th:last-child, .comparison-table td:last-child { padding-inline-end: 0; }
 .history-table th:last-child, .history-table td:last-child { text-align: right; }
+.history-table tbody tr:has(.history-check input:checked) { background: var(--surface); }
+.history-check, .history-select-time { display: flex; align-items: center; min-height: 44px; cursor: pointer; }
+.history-check { width: 44px; }
+.history-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); cursor: pointer; }
 .time-link { min-height: 38px; margin-left: -4px; padding-inline: 3px; text-decoration: underline; text-underline-offset: 3px; }
 .more-button { display: flex; margin: 16px auto 0; }
 
@@ -533,6 +541,7 @@ dialog p:last-child { margin-bottom: 0; }
 .round-attempt { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-block: 6px; }
 .round-attempt .record-time { font-size: 16px; }
 .result-actions { display: flex; justify-content: end; margin-top: 12px; }
+#history-delete-form { gap: 8px; }
 .result-actions .button { min-height: 44px; min-width: 72px; }
 .detail-time { font: 570 42px/1.12 var(--numbers); font-variant-numeric: tabular-nums; }
 .detail-meta { font-size: 13px; color: var(--muted); }

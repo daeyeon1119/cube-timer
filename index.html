@@ -11,8 +11,8 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-  <link rel="stylesheet" href="./styles.css?v=17">
-  <script type="module" src="./app.mjs?v=18"></script>
+  <link rel="stylesheet" href="./styles.css?v=18">
+  <script type="module" src="./app.mjs?v=19"></script>
 </head>
 <body>
   <header class="site-header">
@@ -93,7 +93,13 @@
         <div class="picker" id="history-mode"></div>
       </div>
       <section class="data-section" aria-label="연습 기록 목록">
-        <p class="history-count" id="history-count" hidden></p>
+        <div class="history-toolbar" id="history-toolbar" hidden>
+          <p class="history-count" id="history-count"></p>
+          <div class="history-actions">
+            <button class="button text-button" id="history-select" type="button">선택</button>
+            <button class="button danger" id="history-bulk-delete" type="button" hidden>선택 삭제</button>
+          </div>
+        </div>
         <div id="history"></div>
         <button class="button more-button" id="show-more" type="button" hidden>기록 더 보기</button>
       </section>
@@ -278,9 +284,19 @@
     </form>
   </dialog>
 
-  <dialog id="record-dialog">
+  <dialog id="history-delete-dialog" aria-labelledby="history-delete-title">
     <header class="dialog-head">
-      <h2>기록 상세</h2>
+      <h2 id="history-delete-title"></h2>
+    </header>
+    <form id="history-delete-form" class="result-actions" method="dialog">
+      <button class="button" value="cancel" autofocus>취소</button>
+      <button class="button danger" value="delete">삭제</button>
+    </form>
+  </dialog>
+
+  <dialog id="record-dialog" aria-labelledby="record-dialog-title">
+    <header class="dialog-head">
+      <h2 id="record-dialog-title">기록 상세</h2>
       <form method="dialog"><button class="button close-button" aria-label="닫기" value="cancel">×</button></form>
     </header>
     <p class="detail-time" id="detail-time"></p>
