@@ -314,9 +314,11 @@ function showSingleResult(record) {
   $('single-dialog').showModal();
 }
 
-function syncHistorySelection() {
+function syncHistorySelection(total = filteredRecords(historyMode.value).length) {
   const count = historySelection?.size ?? 0;
   $('history-select').textContent = historySelection ? '취소' : '선택';
+  $('history-select-all').hidden = !historySelection;
+  $('history-select-all').textContent = count > 0 && count === total ? '전체 해제' : '전체 선택';
   $('history-bulk-delete').hidden = !historySelection;
   $('history-bulk-delete').disabled = count === 0;
   $('history-bulk-delete').textContent = count ? `${count}개 삭제` : '선택 삭제';
@@ -335,7 +337,7 @@ function renderHistory() {
   $('history-toolbar').hidden = visible.length === 0;
   $('history-count').textContent = `${visible.length}회`;
   $('show-more').hidden = historyLimit >= visible.length;
-  syncHistorySelection();
+  syncHistorySelection(visible.length);
   if (!visible.length) {
     history.replaceChildren(element('p', 'empty', records.length ? '이 모드에 기록이 없습니다.' : '저장된 기록이 없습니다.'));
     return;
@@ -1219,6 +1221,13 @@ $('show-more').addEventListener('click', () => {
 });
 $('history-select').addEventListener('click', () => {
   historySelection = historySelection ? null : new Set();
+  renderHistory();
+});
+$('history-select-all').addEventListener('click', () => {
+  if (!historySelection) return;
+  const matching = filteredRecords(historyMode.value);
+  historySelection = historySelection.size === matching.length
+    ? new Set() : new Set(matching.map((record) => record.id));
   renderHistory();
 });
 $('history').addEventListener('change', (event) => {

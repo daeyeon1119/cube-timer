@@ -370,8 +370,9 @@ a { color: inherit; text-decoration: none; }
 .history-toolbar, .history-actions { display: flex; align-items: center; gap: 8px; }
 .history-toolbar { justify-content: space-between; padding-block: 4px; background: var(--paper); }
 .history-toolbar:has(#history-bulk-delete:not([hidden])) { position: sticky; inset-block-start: 0; z-index: 1; }
+.history-actions { flex-wrap: wrap; justify-content: flex-end; }
 .history-actions .button { min-height: 44px; }
-.history-count { color: var(--muted); font-size: 13px; }
+.history-count { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .history-table, .comparison-table { width: 100%; border-collapse: collapse; text-align: left; }
 .history-table th, .history-table td, .comparison-table th, .comparison-table td { padding: 7px 10px; border-bottom: 1px solid var(--line); }
 .history-table thead, .comparison-table thead { border-top: 1px solid var(--line); }
@@ -380,7 +381,6 @@ a { color: inherit; text-decoration: none; }
 .history-table th:first-child, .history-table td:first-child, .comparison-table th:first-child { padding-inline-start: 0; }
 .history-table th:last-child, .history-table td:last-child, .comparison-table th:last-child, .comparison-table td:last-child { padding-inline-end: 0; }
 .history-table th:last-child, .history-table td:last-child { text-align: right; }
-.history-table tbody tr:has(.history-check input:checked) { background: var(--surface); }
 .history-check, .history-select-time { display: flex; align-items: center; min-height: 44px; cursor: pointer; }
 .history-check { width: 44px; }
 .history-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); cursor: pointer; }
