@@ -2,7 +2,15 @@ import { currentRound, formatTime, inspectionPenalty, modes, penaltySeconds, res
 import { drawChart } from './chart.mjs?v=3';
 
 const $ = (id) => document.getElementById(id);
+const modeControl = $('mode-control');
 const modePicker = $('timer-mode');
+const modeOptions = $('mode-options');
+const modeDescriptions = {
+  practice: '측정 후 바로 다음 연습',
+  single: '한 번씩 결과와 최고 기록 비교',
+  ao5: '세트 평균 Ao5',
+  ao12: '세트 평균 Ao12',
+};
 const nav = [...document.querySelectorAll('[data-page]')];
 const storageKey = 'cube-timer.records.v1';
 const modeKey = 'cube-timer.mode.v1';
@@ -84,9 +92,24 @@ function notifySave(message) {
   toast(hasUnsavedRecords ? '기기 저장 공간에 접근할 수 없어 이번 변경은 열린 화면에만 반영됐어요.' : message);
 }
 
-for (const select of [modePicker, $('history-mode'), $('stats-mode')]) {
-  if (select !== modePicker) select.append(new Option('전체 모드', 'all'));
+for (const select of [$('history-mode'), $('stats-mode')]) {
+  select.append(new Option('전체 모드', 'all'));
   Object.entries(modes).forEach(([key, config]) => select.append(new Option(config.label, key)));
+}
+const modeButtons = Object.entries(modes).map(([key, { label }]) => {
+  const button = element('button', 'mode-option');
+  button.type = 'button';
+  button.dataset.mode = key;
+  const text = element('span');
+  text.append(element('strong', '', label), element('span', 'mode-description', modeDescriptions[key]));
+  button.append(text);
+  return button;
+});
+modeOptions.append(...modeButtons);
+
+function setModeOptions(open) {
+  modePicker.setAttribute('aria-expanded', String(open));
+  modeOptions.hidden = !open;
 }
 
 function filteredRecords(filter) {
@@ -169,6 +192,22 @@ function showRoundResults(group) {
   }));
   $('round-dialog').showModal();
   attempts.scrollTop = 0;
+}
+
+function showSingleResult(record) {
+  const result = resultOf(record);
+  const best = records.reduce((previous, item) => {
+    return item.mode === 'single' && item.id !== record.id ? Math.min(previous, resultOf(item)) : previous;
+  }, Infinity);
+  const difference = Number.isFinite(best) && Number.isFinite(result) ? result - best : null;
+  const sign = difference > 0 ? '+' : difference < 0 ? '−' : '';
+  const time = timeNode(record);
+  time.classList.add('detail-time');
+  $('single-time').replaceChildren(time);
+  $('single-personal-best').hidden = result >= best;
+  $('single-best').textContent = formatTime(Number.isFinite(best) ? best : null);
+  $('single-difference').textContent = difference === null ? '—' : sign + formatTime(Math.abs(difference));
+  $('single-dialog').showModal();
 }
 
 function renderHistory() {
@@ -268,9 +307,11 @@ let scrambleError = false;
 function syncControls() {
   const active = phase !== 'idle';
   document.body.classList.toggle('is-timing', active);
-  modePicker.hidden = page !== 'timer';
+  modeControl.hidden = page !== 'timer';
   modePicker.disabled = active;
-  modePicker.value = mode;
+  if ((active || modeControl.hidden) && !modeOptions.hidden) setModeOptions(false);
+  $('mode-label').textContent = modes[mode].label;
+  modeButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.mode === mode)));
   nav.forEach((link) => {
     if (link.dataset.page === page) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
@@ -541,11 +582,13 @@ function finishAttempt(centiseconds, inspection, penalty = 'ok') {
   if (size > 1) {
     const group = currentRound(records, record.mode);
     if (group.length === size) showRoundResults(group);
+  } else if (record.mode === 'single') {
+    showSingleResult(record);
   }
 }
 
 function pressDown(input) {
-  if (page !== 'timer' || !scramble || press) return;
+  if (page !== 'timer' || !scramble || press || !modeOptions.hidden) return;
   const now = performance.now();
   if (phase === 'running') {
     finishAttempt(Math.floor((now - solveStarted) / 10), inspectionTiming);
@@ -575,7 +618,7 @@ surface.addEventListener('pointercancel', (event) => {
 });
 surface.addEventListener('contextmenu', (event) => event.preventDefault());
 surface.addEventListener('click', (event) => {
-  if (event.detail !== 0 || !scramble) return;
+  if (event.detail !== 0 || !scramble || !modeOptions.hidden) return;
   const now = performance.now();
   if (phase === 'idle') startInspection(now);
   else if (phase === 'inspection') startSolve(now);
@@ -584,6 +627,14 @@ surface.addEventListener('click', (event) => {
 
 document.addEventListener('keydown', (event) => {
   if (page !== 'timer' || document.querySelector('dialog[open]') || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (!modeOptions.hidden) {
+    if (event.code === 'Escape') {
+      event.preventDefault();
+      setModeOptions(false);
+      modePicker.focus();
+    }
+    return;
+  }
   if (event.code === 'Escape' && phase !== 'idle') {
     event.preventDefault();
     const isRunning = phase === 'running';
@@ -593,7 +644,7 @@ document.addEventListener('keydown', (event) => {
   }
   if (event.code !== 'Space' && !(event.code === 'Enter' && event.target === surface)) return;
   const interactive = event.target.closest?.('button, select, input, textarea, a[href], [contenteditable]');
-  if (interactive?.matches('input, textarea, select, [contenteditable]')) return;
+  if (interactive?.matches('input, textarea, select, #timer-mode, [contenteditable]')) return;
   event.preventDefault();
   if (!event.repeat) pressDown(event.code);
 });
@@ -618,6 +669,7 @@ function navigate() {
 }
 
 document.addEventListener('click', (event) => {
+  if (!modeOptions.hidden && !modeControl.contains(event.target)) setModeOptions(false);
   const link = event.target.closest('a[href^="#"]');
   if (phase !== 'idle' && link && link.getAttribute('href') !== '#timer') {
     event.preventDefault();
@@ -627,11 +679,23 @@ document.addEventListener('click', (event) => {
   if (recordButton && phase === 'idle') openRecord(recordButton.dataset.record);
 });
 
-modePicker.addEventListener('change', () => {
-  mode = modePicker.value;
+modePicker.addEventListener('click', () => {
+  const open = modeOptions.hidden;
+  setModeOptions(open);
+  if (open) modeButtons.find((button) => button.dataset.mode === mode).focus();
+});
+modeControl.addEventListener('focusout', (event) => {
+  if (event.relatedTarget && !modeControl.contains(event.relatedTarget)) setModeOptions(false);
+});
+modeOptions.addEventListener('click', (event) => {
+  const choice = event.target.closest('button[data-mode]');
+  if (!choice) return;
+  mode = choice.dataset.mode;
   try { localStorage.setItem(modeKey, mode); } catch { /* The current selection still works. */ }
+  setModeOptions(false);
   syncControls();
   renderRound();
+  modePicker.focus();
 });
 $('next-scramble').addEventListener('click', () => {
   finishedRecordId = null;

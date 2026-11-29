@@ -11,8 +11,8 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-  <link rel="stylesheet" href="./styles.css?v=9">
-  <script type="module" src="./app.mjs?v=9"></script>
+  <link rel="stylesheet" href="./styles.css?v=10">
+  <script type="module" src="./app.mjs?v=10"></script>
 </head>
 <body>
   <header class="site-header">
@@ -24,7 +24,12 @@
         <a href="#stats" data-page="stats">통계</a>
       </nav>
       <div class="header-actions">
-        <select id="timer-mode" aria-label="연습 모드"></select>
+        <div class="mode-control" id="mode-control">
+          <button class="mode-trigger" id="timer-mode" type="button" aria-expanded="false" aria-controls="mode-options">
+            <span class="visually-hidden">연습 모드 </span><span id="mode-label">일반 연습</span>
+          </button>
+          <div class="mode-options" id="mode-options" role="group" aria-label="연습 모드 선택" hidden></div>
+        </div>
         <button class="button install-button" id="install" type="button">앱 설치</button>
       </div>
     </div>
@@ -134,7 +139,22 @@
       <div><dt>DNF</dt><dd id="round-dnf"></dd></div>
     </dl>
     <ol class="round-attempts" id="round-attempts" aria-label="시도별 기록" tabindex="0"></ol>
-    <form class="round-actions" method="dialog">
+    <form class="result-actions" method="dialog">
+      <button class="button">확인</button>
+    </form>
+  </dialog>
+
+  <dialog id="single-dialog" aria-labelledby="single-dialog-title">
+    <header class="dialog-head">
+      <h2 id="single-dialog-title" tabindex="-1" autofocus>싱글 결과</h2>
+    </header>
+    <p id="single-time"></p>
+    <p class="detail-meta" id="single-personal-best" hidden>싱글 최고 기록</p>
+    <dl class="analysis-list">
+      <div><dt>이전 최고</dt><dd id="single-best"></dd></div>
+      <div><dt>최고와 차이</dt><dd id="single-difference"></dd></div>
+    </dl>
+    <form class="result-actions" method="dialog">
       <button class="button">확인</button>
     </form>
   </dialog>
