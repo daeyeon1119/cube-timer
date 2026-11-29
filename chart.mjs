@@ -3,10 +3,10 @@ export function drawChart(canvas, empty, times, averages, startIndex, shown = 'b
     { key: 'records', label: '개별 기록', values: times, color: '--stats-chart-record', width: shown === 'both' ? 1.45 : 2.5 },
     { key: 'average', label: '이동 Ao5', values: averages, color: '--stats-chart-average', width: 2.9 },
   ].filter(({ key }) => shown === 'both' || shown === key);
-  const valid = series.flatMap(({ values }) => values.filter(Number.isFinite));
-  empty.hidden = valid.length > 0;
-  canvas.hidden = !valid.length;
-  if (!valid.length) {
+  const hasData = series.some(({ values }) => values.some(Number.isFinite));
+  empty.hidden = hasData;
+  canvas.hidden = !hasData;
+  if (!hasData) {
     empty.textContent = !times.length ? '완주 기록이 없습니다.'
       : shown === 'average' ? '이 범위에 계산된 이동 Ao5가 없습니다.' : '이 범위에 완주 기록이 없습니다.';
     return;
@@ -20,6 +20,7 @@ export function drawChart(canvas, empty, times, averages, startIndex, shown = 'b
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
   context.scale(scale, scale);
+  const valid = [...times, ...averages].filter(Number.isFinite);
   const min = valid.reduce((bound, time) => Math.min(bound, time), Infinity) / 100;
   const max = valid.reduce((bound, time) => Math.max(bound, time), -Infinity) / 100;
   const padding = Math.max((max - min) * .12, .55);
@@ -37,7 +38,7 @@ export function drawChart(canvas, empty, times, averages, startIndex, shown = 'b
   const decimals = Math.max(0, (multiple === 2.5 ? 1 : 0) - exponent);
   const gridValues = Array.from({ length: lastTick - firstTick + 1 }, (_, row) => (firstTick + row) * step);
   const gridLabels = gridValues.map((value) => value.toFixed(decimals));
-  context.font = '600 13px system-ui, sans-serif';
+  context.font = '400 14px system-ui, sans-serif';
   const left = Math.ceil(Math.max(...gridLabels.map((label) => context.measureText(label).width))) + 21;
   const lastRecordLabel = String(startIndex + times.length);
   const right = width - Math.max(19, Math.ceil(context.measureText(lastRecordLabel).width / 2) + 9);

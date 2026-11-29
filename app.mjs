@@ -1,5 +1,5 @@
 import { compareRecent, currentRound, formatTime, inspectionPenalty, modes, penaltySeconds, resultOf, solveLimit, summarize, trimmedAverage } from './model.mjs?v=3';
-import { drawChart } from './chart.mjs?v=6';
+import { drawChart } from './chart.mjs?v=7';
 import { analyzeTraining, minimumBootstrapDays, minimumTrendDays } from './training.mjs?v=1';
 
 const $ = (id) => document.getElementById(id);
@@ -400,7 +400,8 @@ function renderRecentComparison(times) {
   const direction = delta < 0 ? '빠름' : '느림';
   if (delta) {
     const time = (Math.abs(delta) / 100).toFixed(2);
-    summary.replaceChildren('중앙값 ', element('strong', '', `${time}초 ${direction}`));
+    summary.replaceChildren(element('span', 'stats-result', `${time}초 ${direction}`), ' ',
+      element('span', 'stats-result-caption', '완주 중앙값 기준'));
   } else {
     summary.textContent = '두 구간의 중앙값이 같음';
   }
@@ -423,12 +424,12 @@ function renderTraining(visible) {
     const period = element('div');
     const label = element('dt', '', index === 0 ? '그전 14일' : '최근 14일');
     const dates = [start, end].map((day) => periodDateFormat.format(day * 86400000));
-    label.append(element('small', 'training-detail', dates.join(' ~ ')));
     const value = element('dd');
-    value.append(element('strong', '', rate === null ? '—' : `${(rate * 100).toFixed(1)}%`));
+    value.append(element('span', 'training-rate', rate === null ? '—' : `${(rate * 100).toFixed(1)}%`));
     const detail = attempts ? `${hits}/${attempts}회 달성` : '시도 기록 없음';
     value.append(element('small', 'training-detail', detail));
     if (attempts) value.append(element('small', 'training-detail', `연습 ${days}일`));
+    value.append(element('small', 'training-detail training-dates', dates.join(' ~ ')));
     period.append(label, value);
     return period;
   }));
@@ -438,7 +439,8 @@ function renderTraining(visible) {
   if (difference === null) {
     goalChange.textContent = '두 구간에 기록이 있으면 달성률 변화를 표시합니다.';
   } else {
-    goalChange.replaceChildren(element('strong', '', `${formatPercentagePoints(difference)}%p`), ' 달성률 변화');
+    goalChange.replaceChildren(element('span', 'stats-result', `${formatPercentagePoints(difference)}%p`), ' ',
+      element('span', 'stats-result-caption', '달성률 변화'));
   }
   $('training-interval').textContent = interval
     ? `95% 근사 신뢰구간 ${interval.map(formatPercentagePoints).join(' ~ ')}%p`
@@ -465,8 +467,11 @@ function paintChart() {
   const series = $('chart-series');
   series.hidden = stats.count === 0;
   const shown = series.querySelector('[aria-pressed="true"]').dataset.series;
-  drawChart($('chart'), $('chart-empty'), stats.times.slice(start), stats.ao5.slice(start), start, shown);
-  $('chart-unit').hidden = $('chart').hidden;
+  const plot = $('chart-plot');
+  const chart = $('chart');
+  plot.hidden = false;
+  drawChart(chart, $('chart-empty'), stats.times.slice(start), stats.ao5.slice(start), start, shown);
+  plot.hidden = chart.hidden;
 }
 
 function renderRecords() {

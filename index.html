@@ -11,8 +11,8 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-  <link rel="stylesheet" href="./styles.css?v=15">
-  <script type="module" src="./app.mjs?v=16"></script>
+  <link rel="stylesheet" href="./styles.css?v=16">
+  <script type="module" src="./app.mjs?v=17"></script>
 </head>
 <body>
   <header class="site-header">
@@ -102,8 +102,11 @@
           <button type="button" data-series="average" aria-pressed="false"><i aria-hidden="true"></i>이동 Ao5</button>
         </div>
         <div class="chart-wrap" id="chart-wrap">
-          <p class="chart-unit" id="chart-unit" hidden>시간(초)</p>
-          <canvas id="chart" role="img" aria-label="연습 기록 그래프"></canvas>
+          <div id="chart-plot" hidden>
+            <p class="chart-unit">시간(초)</p>
+            <canvas id="chart" role="img" aria-label="연습 기록 그래프"></canvas>
+            <p class="chart-unit chart-unit-x">시도 순서</p>
+          </div>
           <p class="empty" id="chart-empty" hidden></p>
         </div>
       </section>
@@ -111,37 +114,37 @@
         <p class="empty" id="stats-empty" hidden>이 모드에 저장된 기록이 없습니다.</p>
         <div id="stat-details" hidden>
           <div class="stat-tables">
-            <div>
+            <section aria-labelledby="comparison-title">
               <h2 class="stats-heading" id="comparison-title">기록 비교</h2>
               <table class="comparison-table record-comparison" aria-labelledby="comparison-title">
                 <thead><tr><th scope="col">항목</th><th scope="col">최근 기록</th><th scope="col">최고 기록</th></tr></thead>
                 <tbody id="comparison"></tbody>
               </table>
-              <section class="stats-recent" aria-labelledby="recent-title">
-                <h2 class="stats-heading" id="recent-title">최근 12회 변화</h2>
-                <p class="stats-change" id="recent-summary"></p>
-                <table class="comparison-table" id="recent-comparison" aria-labelledby="recent-title" hidden>
-                  <thead><tr><th scope="col">구간</th><th scope="col">완주 중앙값</th><th scope="col">완주</th></tr></thead>
-                  <tbody id="recent-rows"></tbody>
-                </table>
-              </section>
-            </div>
-            <div>
-              <h2 class="stats-heading">기록 분포</h2>
+            </section>
+            <section aria-labelledby="stats-distribution-title">
+              <h2 class="stats-heading" id="stats-distribution-title">기록 분포</h2>
               <dl class="stats-distribution">
-                <div class="stats-primary"><dt>중앙값</dt><dd id="stat-median"></dd></div>
-                <div class="stats-primary"><dt>중간 50% 범위</dt><dd id="stat-middle"></dd></div>
+                <div><dt>중앙값</dt><dd id="stat-median"></dd></div>
+                <div><dt>중간 50% 범위</dt><dd id="stat-middle"></dd></div>
                 <div><dt>완주 평균</dt><dd id="stat-mean"></dd></div>
                 <div><dt>표준편차</dt><dd id="stat-deviation"></dd></div>
               </dl>
-              <section class="stats-coverage" aria-labelledby="stats-coverage-title">
-                <h2 class="stats-heading" id="stats-coverage-title">완주 현황</h2>
-                <dl class="stats-distribution">
-                  <div><dt>완주율</dt><dd id="stat-completion"></dd></div>
-                  <div><dt>DNF</dt><dd id="stat-dnf"></dd></div>
-                </dl>
-              </section>
-            </div>
+            </section>
+            <section aria-labelledby="recent-title">
+              <h2 class="stats-heading" id="recent-title">최근 12회 변화</h2>
+              <p class="stats-change" id="recent-summary"></p>
+              <table class="comparison-table recent-comparison" id="recent-comparison" aria-labelledby="recent-title" hidden>
+                <thead><tr><th scope="col">구간</th><th scope="col">완주 중앙값</th><th scope="col">완주</th></tr></thead>
+                <tbody id="recent-rows"></tbody>
+              </table>
+            </section>
+            <section aria-labelledby="stats-coverage-title">
+              <h2 class="stats-heading" id="stats-coverage-title">완주 현황</h2>
+              <dl class="stats-distribution">
+                <div><dt>완주율</dt><dd id="stat-completion"></dd></div>
+                <div><dt>DNF</dt><dd id="stat-dnf"></dd></div>
+              </dl>
+            </section>
           </div>
           <details class="analysis-note">
             <summary>통계 계산 기준</summary>
@@ -161,11 +164,11 @@
               <input id="training-goal" type="number" inputmode="decimal" min="0.01" max="600" step="0.01" required>
               <button class="button" type="submit">적용</button>
             </form>
-            <dl class="training-periods" id="training-periods" aria-label="구간별 목표 달성률"></dl>
             <div class="training-effect" aria-live="polite">
               <p id="training-goal-change"></p>
               <p class="muted" id="training-interval"></p>
             </div>
+            <dl class="training-periods" id="training-periods" aria-label="구간별 목표 달성률"></dl>
           </section>
           <div class="training-measures">
             <section aria-labelledby="training-superiority-title">
