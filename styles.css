@@ -48,7 +48,7 @@ a { color: inherit; text-decoration: none; }
 .header-inner, .shell { width: min(790px, calc(100% - 48px)); margin-inline: auto; }
 .site-header { padding-top: env(safe-area-inset-top); border-bottom: 1px solid var(--line); }
 .header-inner { display: flex; align-items: center; gap: 28px; min-height: var(--header-height); }
-.brand { flex: none; font-size: 16px; font-weight: 700; }
+.brand { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 44px; font-size: 16px; font-weight: 700; }
 .navigation { display: flex; gap: 23px; }
 .navigation a {
   display: grid;
@@ -602,6 +602,11 @@ dialog p:last-child { margin-bottom: 0; }
   .comparison-table th, .comparison-table td { padding-inline: 5px; }
   .stat-tables { grid-template-columns: 1fr; gap: 30px; }
 }
+@media (max-width: 360px) {
+  .header-inner { gap: 8px; }
+  .header-picker .picker-trigger, .install-button { padding-inline: 6px; }
+}
+
 @media (pointer: coarse) {
   .timer-instruction kbd { display: none; }
 }
