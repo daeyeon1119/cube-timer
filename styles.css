@@ -11,6 +11,7 @@
   --warning: #895324;
   --chart-average: #405e94;
   --danger: #9e362f;
+  --timer-red: #d81129;
   --nav-height: 0px;
   --header-height: 58px;
   --shell-start: 24px;
@@ -118,7 +119,6 @@ a { color: inherit; text-decoration: none; }
 
 .timer-surface {
   --timer-color: var(--text);
-  --timer-red: #d81129;
   display: grid;
   grid-template-rows: 1fr auto;
   align-items: center;
@@ -144,11 +144,10 @@ a { color: inherit; text-decoration: none; }
 }
 .timer-value[data-long="true"] { font-size: clamp(53px, 10vw, 102px); }
 .timer-glyphs { display: flex; align-items: end; gap: .064em; }
-.timer-glyphs[data-value="DNF"] { font-size: .82em; font-weight: 650; letter-spacing: -.02em; }
+.timer-glyphs[data-value="DNF"] { font-size: .82em; font-weight: 450; letter-spacing: -.02em; }
 .timer-glyph { position: relative; flex: none; width: .145em; height: 1em; }
 .timer-glyph[data-segments] { width: .55em; }
-.timer-glyph:not([data-segments]) .timer-segment { display: none; }
-.timer-segment { position: absolute; background: currentColor; opacity: .075; }
+.timer-segment { display: none; position: absolute; background: currentColor; }
 .timer-segment:is(.segment-a, .segment-d, .segment-g) {
   inset-inline: .066em;
   height: .085em;
@@ -172,7 +171,7 @@ a { color: inherit; text-decoration: none; }
 [data-segments~="d"] .segment-d,
 [data-segments~="e"] .segment-e,
 [data-segments~="f"] .segment-f,
-[data-segments~="g"] .segment-g { opacity: 1; }
+[data-segments~="g"] .segment-g { display: block; }
 .timer-glyph:is([data-symbol="."], [data-symbol=":"])::after,
 .timer-glyph[data-symbol=":"]::before {
   position: absolute;
@@ -199,23 +198,15 @@ a { color: inherit; text-decoration: none; }
 }
 .timer-glyph[data-symbol="+"]::after { transform: translate(-50%, -50%) rotate(90deg); }
 .timer-instruction {
-  position: relative;
   grid-row: 2;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  width: min(100%, 310px);
   min-height: 48px;
-  padding-inline: 12px;
-  border: 1px solid var(--strong-line);
-  border-radius: 4px;
-  background: var(--surface);
-  color: var(--text);
+  color: var(--muted);
   font-size: 14px;
-  font-weight: 650;
 }
-.timer-surface[aria-disabled="true"] .timer-instruction { border-color: var(--line); color: var(--muted); }
 .timer-instruction kbd {
   color: var(--muted);
   font: 11px var(--notation);
@@ -263,6 +254,7 @@ a { color: inherit; text-decoration: none; }
 .record-time { font: 620 18px/1.15 var(--numbers); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .record-time[data-penalized="true"] { color: var(--warning); }
 .record-time[data-dnf="true"] { color: var(--danger); }
+.last-record .record-time[data-dnf="true"] { color: var(--timer-red); }
 
 .page-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
 select {
@@ -371,7 +363,6 @@ dialog p:last-child { margin-bottom: 0; }
   .scramble { font-size: 16px; }
   .timer-value { font-size: clamp(74px, 25vw, 118px); }
   .timer-value[data-long="true"] { font-size: clamp(50px, 16vw, 82px); }
-  .timer-instruction { width: 100%; }
   .page-head { margin-bottom: 12px; }
   .history-table th, .history-table td { padding-inline: 4px; }
   .history-table td { font-size: 12px; }
@@ -382,9 +373,6 @@ dialog p:last-child { margin-bottom: 0; }
   .timer-instruction kbd { display: none; }
 }
 @media (forced-colors: active) {
-  #time-text { position: static; width: auto; height: auto; clip-path: none; }
+  .timer-text { position: static; width: auto; height: auto; clip-path: none; }
   .timer-glyphs { display: none; }
-}
-@media (hover: hover) {
-  .timer-surface[aria-disabled="false"]:hover .timer-instruction { background: var(--hover); }
 }

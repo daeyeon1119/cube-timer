@@ -100,13 +100,21 @@ function element(tag, className, value) {
   return node;
 }
 
-function timeNode(record) {
+function timeNode(record, { segmented = false } = {}) {
   const value = resultOf(record);
   const extra = penaltySeconds(record);
   const text = formatTime(value) + (Number.isFinite(value) && extra > 0 ? '+' : '');
-  const node = element('span', 'record-time', text);
+  const node = element('span', 'record-time');
   node.dataset.penalized = String(extra > 0);
   node.dataset.dnf = String(value === Infinity);
+  if (segmented) {
+    const glyphs = element('span', 'timer-glyphs');
+    glyphs.setAttribute('aria-hidden', 'true');
+    renderTimerGlyphs(glyphs, text);
+    node.append(element('span', 'visually-hidden timer-text', text), glyphs);
+  } else {
+    node.textContent = text;
+  }
   return node;
 }
 
@@ -116,7 +124,7 @@ function renderTimerRecords() {
   lastRecord.hidden = !recent;
   if (recent) {
     lastRecord.dataset.record = recent.id;
-    lastRecord.replaceChildren(element('span', '', '직전 기록'), timeNode(recent));
+    lastRecord.replaceChildren(element('span', '', '직전 기록'), timeNode(recent, { segmented: true }));
   }
   renderRound();
   if (phase === 'idle') paintIdle();
@@ -330,24 +338,28 @@ function nextScramble() {
 
 function timerText(value) {
   if (timerGlyphs.dataset.value === value) return;
-  timerGlyphs.dataset.value = value;
   timeText.textContent = value;
   timerValue.dataset.long = String(value.length > 5);
+  renderTimerGlyphs(timerGlyphs, value);
+}
+
+function renderTimerGlyphs(glyphs, value) {
+  glyphs.dataset.value = value;
   if (value === 'DNF') {
-    timerGlyphs.textContent = value;
+    glyphs.textContent = value;
     return;
   }
 
   const symbols = [...value];
-  if (timerGlyphs.childElementCount !== symbols.length) {
-    timerGlyphs.replaceChildren(...symbols.map(() => {
+  if (glyphs.childElementCount !== symbols.length) {
+    glyphs.replaceChildren(...symbols.map(() => {
       const glyph = element('span', 'timer-glyph');
       glyph.append(...[...'abcdefg'].map((segment) => element('span', `timer-segment segment-${segment}`)));
       return glyph;
     }));
   }
   symbols.forEach((symbol, index) => {
-    const glyph = timerGlyphs.children[index];
+    const glyph = glyphs.children[index];
     if (glyph.dataset.symbol === symbol) return;
     glyph.dataset.symbol = symbol;
     const mask = segmentMasks[symbol];
@@ -369,7 +381,7 @@ function paintIdle() {
   const record = finishedRecordId ? records.findLast((item) => item.id === finishedRecordId) : null;
   const result = record ? resultOf(record) : 0;
   timerText(formatTime(result));
-  timerState('', scramble ? '15초 인스펙션 시작' : '스크램블 준비 중', result === Infinity ? 'dnf' : '');
+  timerState('', scramble ? '누르면 15초 인스펙션 시작' : '스크램블 준비 중', result === Infinity ? 'dnf' : '');
 }
 
 let audio;

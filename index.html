@@ -11,8 +11,8 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-  <link rel="stylesheet" href="./styles.css?v=7">
-  <script type="module" src="./app.mjs?v=7"></script>
+  <link rel="stylesheet" href="./styles.css?v=8">
+  <script type="module" src="./app.mjs?v=8"></script>
 </head>
 <body>
   <header class="site-header">
@@ -47,14 +47,14 @@
         </div>
       </section>
 
-      <button class="timer-surface" id="timer-surface" type="button" aria-label="타이머. 눌러서 인스펙션 시작">
+      <button class="timer-surface" id="timer-surface" type="button" aria-label="타이머. 누르면 15초 인스펙션 시작">
         <span class="visually-hidden" id="timer-status" role="status"></span>
         <span class="timer-value" id="time">
-          <span class="visually-hidden" id="time-text">0.00</span>
+          <span class="visually-hidden timer-text" id="time-text">0.00</span>
           <span class="timer-glyphs" id="timer-glyphs" aria-hidden="true">0.00</span>
         </span>
         <span class="timer-instruction">
-          <span id="timer-instruction">15초 인스펙션 시작</span>
+          <span id="timer-instruction">누르면 15초 인스펙션 시작</span>
           <kbd>Space</kbd>
         </span>
       </button>
