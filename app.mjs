@@ -1,5 +1,6 @@
-import { compareRecent, currentRound, formatTime, inspectionPenalty, modes, penaltySeconds, resultOf, solveLimit, summarize, trimmedAverage } from './model.mjs?v=2';
+import { compareRecent, currentRound, formatTime, inspectionPenalty, modes, penaltySeconds, resultOf, solveLimit, summarize, trimmedAverage } from './model.mjs?v=3';
 import { drawChart } from './chart.mjs?v=4';
+import { analyzeTraining, minimumBootstrapDays, minimumTrendDays } from './training.mjs?v=1';
 
 const $ = (id) => document.getElementById(id);
 const modeDescriptions = {
@@ -11,10 +12,12 @@ const modeDescriptions = {
 const nav = [...document.querySelectorAll('[data-page]')];
 const storageKey = 'cube-timer.records.v1';
 const modeKey = 'cube-timer.mode.v1';
+const goalKey = 'cube-timer.goal.v1';
 const holdMilliseconds = 350;
 const dateFormat = new Intl.DateTimeFormat('ko-KR', {
   month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
 });
+const periodDateFormat = new Intl.DateTimeFormat('ko-KR', { month: 'numeric', day: 'numeric', timeZone: 'UTC' });
 const historyChunk = 30;
 const recentWindowSize = 12;
 
@@ -49,6 +52,8 @@ let historyLimit = historyChunk;
 let detailId = null;
 let deleting = false;
 let stats;
+const savedGoal = Number(readStorage(goalKey));
+let goal = Number.isInteger(savedGoal) && savedGoal > 0 && savedGoal <= solveLimit ? savedGoal : 1500;
 let toastTimeout;
 let installPrompt;
 
@@ -323,7 +328,8 @@ function renderHistory() {
 }
 
 function renderStats() {
-  stats = summarize(filteredRecords(statsMode.value));
+  const visible = filteredRecords(statsMode.value);
+  stats = summarize(visible);
   $('stat-details').hidden = stats.count === 0;
   const comparisons = [
     ['싱글', stats.times.at(-1), stats.best],
@@ -359,6 +365,7 @@ function renderStats() {
     return item;
   }));
   renderRecentComparison(stats.times);
+  if ($('training-analysis').open) renderTraining(visible);
   paintChart();
 }
 
@@ -389,6 +396,51 @@ function renderRecentComparison(times) {
   summary.textContent = delta
     ? `최근 중앙값이 ${(Math.abs(delta) / 100).toFixed(2)}초 ${direction}`
     : '두 구간의 중앙값이 같음';
+}
+
+function formatPercentagePoints(difference) {
+  const rounded = Math.round(difference * 1000) / 10;
+  const sign = rounded < 0 ? '−' : rounded > 0 ? '+' : '';
+  return sign + Math.abs(rounded).toFixed(1);
+}
+
+function renderTraining(visible) {
+  const analysis = analyzeTraining(visible, goal, recentWindowSize);
+  if (!analysis) return;
+  const { periods, interval, superiority, trendDays, weeklyTrend } = analysis;
+  const [previous, recent] = periods;
+  $('training-periods').replaceChildren(...periods.map(({ start, end, hits, attempts, rate, days }, index) => {
+    const row = element('tr');
+    const label = element('th', '', index === 0 ? '그전 14일' : '최근 14일');
+    label.scope = 'row';
+    const dates = [start, end].map((day) => periodDateFormat.format(day * 86400000));
+    label.append(element('small', 'training-date', dates.join(' ~ ')),
+      element('small', 'training-date', `연습 ${days}일`));
+    row.append(label, element('td', '', `${hits}/${attempts}`),
+      element('td', '', rate === null ? '—' : `${(rate * 100).toFixed(1)}%`));
+    return row;
+  }));
+
+  const difference = previous.rate === null ? null : recent.rate - previous.rate;
+  $('training-goal-change').textContent = difference === null
+    ? '그전 14일에 기록이 쌓이면 달성률을 비교할 수 있습니다.'
+    : `달성률 차이 ${formatPercentagePoints(difference)}%p`;
+  $('training-interval').textContent = interval
+    ? `95% 근사 신뢰구간 ${interval.map(formatPercentagePoints).join(' ~ ')}%p`
+    : `신뢰구간을 계산하려면 두 구간에 각각 ${minimumBootstrapDays}일 이상 연습 기록이 있고, 일별 달성률에 차이가 있어야 합니다.`;
+
+  $('training-superiority').textContent = superiority === null ? '—' : `${(superiority * 100).toFixed(1)}%`;
+  $('training-superiority-note').textContent = superiority === null
+    ? `기록 ${recentWindowSize * 2}회부터 두 구간을 비교합니다.`
+    : `최근 ${recentWindowSize}회와 그전 ${recentWindowSize}회를 비교합니다. 기준은 50%입니다.`;
+
+  const weekly = weeklyTrend === null ? null : Math.round(weeklyTrend);
+  const direction = weekly < 0 ? '단축' : '증가';
+  $('training-trend').textContent = weekly === null ? '—' : weekly === 0 ? '주당 0.00초 변화'
+    : `주당 ${(Math.abs(weekly) / 100).toFixed(2)}초 ${direction}`;
+  $('training-trend-note').textContent = weekly === null
+    ? `최근 28일에 완주 기록이 있는 날이 ${minimumTrendDays}일 이상이면 표시합니다.`
+    : `최근 28일 중 완주 기록이 있는 ${trendDays}일의 중앙값으로 계산했습니다.`;
 }
 
 function paintChart() {
@@ -801,6 +853,18 @@ $('next-scramble').addEventListener('click', () => {
 $('show-more').addEventListener('click', () => {
   historyLimit += historyChunk;
   renderHistory();
+});
+const goalInput = $('training-goal');
+goalInput.value = (goal / 100).toFixed(2);
+$('training-goal-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (!goalInput.checkValidity()) return;
+  goal = Math.round(goalInput.valueAsNumber * 100);
+  try { localStorage.setItem(goalKey, String(goal)); } catch { /* The current setting still works. */ }
+  renderTraining(filteredRecords(statsMode.value));
+});
+$('training-analysis').addEventListener('toggle', (event) => {
+  if (event.target.open && page === 'stats') renderTraining(filteredRecords(statsMode.value));
 });
 new ResizeObserver(paintChart).observe($('chart-wrap'));
 window.addEventListener('hashchange', navigate);

@@ -56,7 +56,7 @@ function bestValue(values) {
   }, null);
 }
 
-function quantile(sorted, probability) {
+export function quantile(sorted, probability) {
   if (!sorted.length) return null;
   const rank = (sorted.length - 1) * probability;
   const index = Math.floor(rank);

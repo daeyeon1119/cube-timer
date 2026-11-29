@@ -365,6 +365,30 @@ a { color: inherit; text-decoration: none; }
 .stats-count { margin-inline-start: 7px; color: var(--muted); font-size: 12px; font-weight: 500; }
 .stats-recent { margin-top: 24px; }
 .stats-recent p { margin-bottom: 8px; }
+.training-analysis { margin-top: 24px; border-block: 1px solid var(--line); }
+.training-analysis > summary { padding-block: 13px; font-size: 16px; font-weight: 650; cursor: pointer; }
+.training-content { display: grid; gap: 20px; padding-block: 2px 16px; }
+.training-content h3 { margin: 0; font-size: 15px; font-weight: 650; }
+.training-goal { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 10px; }
+.training-goal label { font-size: 13px; }
+.training-goal input {
+  width: 6em;
+  min-height: 40px;
+  padding: 6px 9px;
+  border: 1px solid var(--strong-line);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.training-table td { font-size: 16px; }
+.training-table thead th { white-space: nowrap; }
+.training-date { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; font-weight: 500; }
+.training-value { margin-block: 7px 3px; font-size: 16px; font-weight: 620; font-variant-numeric: tabular-nums; }
+.training-measures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.training-note.analysis-note { margin: 0; }
+.training-note a { text-decoration: underline; text-underline-offset: 2px; }
 .analysis-note, .muted { color: var(--muted); font-size: 13px; line-height: 1.55; }
 .analysis-note { margin-top: 16px; }
 .analysis-note summary { min-height: 35px; width: fit-content; padding-block: 7px; cursor: pointer; }
@@ -458,6 +482,7 @@ dialog p:last-child { margin-bottom: 0; }
   .history-table td { font-size: 12px; }
   #chart { height: 206px; }
   .stat-tables { grid-template-columns: 1fr; gap: 24px; }
+  .training-measures { grid-template-columns: 1fr; }
 }
 @media (pointer: coarse) {
   .timer-instruction kbd { display: none; }
