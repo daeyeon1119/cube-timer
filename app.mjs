@@ -46,9 +46,21 @@ let toastTimeout;
 let installPrompt;
 
 const surface = $('timer-surface');
-const displayWhole = document.createTextNode('0');
-const displayDecimal = $('time').querySelector('.decimal');
-$('time').firstChild.replaceWith(displayWhole);
+const timerValue = $('time');
+const timeText = $('time-text');
+const timerGlyphs = $('timer-glyphs');
+const segmentMasks = {
+  '0': 'a b c d e f',
+  '1': 'b c',
+  '2': 'a b d e g',
+  '3': 'a b c d g',
+  '4': 'b c f g',
+  '5': 'a c d f g',
+  '6': 'a c d e f g',
+  '7': 'a b c',
+  '8': 'a b c d e f g',
+  '9': 'a b c d f g',
+};
 
 function updateRecords(change) {
   records = change((hasUnsavedRecords ? null : readRecords()) ?? records);
@@ -317,11 +329,31 @@ function nextScramble() {
 }
 
 function timerText(value) {
-  const [whole, fraction] = value.split('.');
-  if (displayWhole.data !== whole) displayWhole.data = whole;
-  const decimal = fraction === undefined ? '' : `.${fraction}`;
-  if (displayDecimal.textContent !== decimal) displayDecimal.textContent = decimal;
-  $('time').dataset.long = String(value.length > 5);
+  if (timerGlyphs.dataset.value === value) return;
+  timerGlyphs.dataset.value = value;
+  timeText.textContent = value;
+  timerValue.dataset.long = String(value.length > 5);
+  if (value === 'DNF') {
+    timerGlyphs.textContent = value;
+    return;
+  }
+
+  const symbols = [...value];
+  if (timerGlyphs.childElementCount !== symbols.length) {
+    timerGlyphs.replaceChildren(...symbols.map(() => {
+      const glyph = element('span', 'timer-glyph');
+      glyph.append(...[...'abcdefg'].map((segment) => element('span', `timer-segment segment-${segment}`)));
+      return glyph;
+    }));
+  }
+  symbols.forEach((symbol, index) => {
+    const glyph = timerGlyphs.children[index];
+    if (glyph.dataset.symbol === symbol) return;
+    glyph.dataset.symbol = symbol;
+    const mask = segmentMasks[symbol];
+    if (mask) glyph.dataset.segments = mask;
+    else delete glyph.dataset.segments;
+  });
 }
 
 function timerState(status, instruction, tone) {
