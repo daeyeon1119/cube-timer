@@ -1,5 +1,5 @@
 import { compareRecent, currentRound, formatTime, inspectionPenalty, modes, penaltySeconds, resultOf, solveLimit, summarize, trimmedAverage } from './model.mjs?v=3';
-import { drawChart } from './chart.mjs?v=5';
+import { drawChart } from './chart.mjs?v=6';
 import { analyzeTraining, minimumBootstrapDays, minimumTrendDays } from './training.mjs?v=1';
 
 const $ = (id) => document.getElementById(id);
@@ -351,21 +351,13 @@ function renderStats() {
     return row;
   }));
   const completed = stats.count - stats.dnf;
-  const values = [
-    ['중앙값', formatTime(stats.median)],
-    ['완주 평균', formatTime(stats.mean)],
-    ['중간 50% 범위', stats.middleHalf?.map(formatTime).join(' ~ ') ?? '—'],
-    ['표준편차', stats.deviation === null ? '—' : `${(stats.deviation / 100).toFixed(2)}초`],
-    ['완주율', stats.count ? `${(completed / stats.count * 100).toFixed(1)}%` : '—', `${completed}/${stats.count}`],
-    ['DNF', `${stats.dnf}회`],
-  ];
-  $('analysis').replaceChildren(...values.map(([label, value, detail]) => {
-    const item = element('div');
-    const result = element('dd', '', value);
-    if (detail) result.append(' ', element('small', 'stats-count', `(${detail})`));
-    item.append(element('dt', '', label), result);
-    return item;
-  }));
+  $('stat-median').textContent = formatTime(stats.median);
+  $('stat-middle').textContent = stats.middleHalf?.map(formatTime).join(' – ') ?? '—';
+  $('stat-mean').textContent = formatTime(stats.mean);
+  $('stat-deviation').textContent = stats.deviation === null ? '—' : `${(stats.deviation / 100).toFixed(2)}초`;
+  $('stat-completion').textContent = stats.count ? `${(completed / stats.count * 100).toFixed(1)}%` : '—';
+  if (stats.count) $('stat-completion').append(' ', element('small', 'stats-count', `(${completed}/${stats.count})`));
+  $('stat-dnf').textContent = `${stats.dnf}회`;
   renderRecentComparison(stats.times);
   if (!$('training-analysis').hidden) renderTraining(visible);
   paintChart();
@@ -406,9 +398,12 @@ function renderRecentComparison(times) {
   }
   const delta = Math.round(recent.median) - Math.round(previous.median);
   const direction = delta < 0 ? '빠름' : '느림';
-  summary.textContent = delta
-    ? `최근 중앙값이 ${(Math.abs(delta) / 100).toFixed(2)}초 ${direction}`
-    : '두 구간의 중앙값이 같음';
+  if (delta) {
+    const time = (Math.abs(delta) / 100).toFixed(2);
+    summary.replaceChildren('중앙값 ', element('strong', '', `${time}초 ${direction}`));
+  } else {
+    summary.textContent = '두 구간의 중앙값이 같음';
+  }
 }
 
 function formatPercentagePoints(difference) {
@@ -425,24 +420,29 @@ function renderTraining(visible) {
   const { periods, interval, superiority, trendDays, weeklyTrend } = analysis;
   const [previous, recent] = periods;
   $('training-periods').replaceChildren(...periods.map(({ start, end, hits, attempts, rate, days }, index) => {
-    const row = element('tr');
-    const label = element('th', '', index === 0 ? '그전 14일' : '최근 14일');
-    label.scope = 'row';
+    const period = element('div');
+    const label = element('dt', '', index === 0 ? '그전 14일' : '최근 14일');
     const dates = [start, end].map((day) => periodDateFormat.format(day * 86400000));
-    label.append(element('small', 'training-date', dates.join(' ~ ')),
-      element('small', 'training-date', `연습 ${days}일`));
-    row.append(label, element('td', '', `${hits}/${attempts}`),
-      element('td', '', rate === null ? '—' : `${(rate * 100).toFixed(1)}%`));
-    return row;
+    label.append(element('small', 'training-detail', dates.join(' ~ ')));
+    const value = element('dd');
+    value.append(element('strong', '', rate === null ? '—' : `${(rate * 100).toFixed(1)}%`));
+    const detail = attempts ? `${hits}/${attempts}회 달성` : '시도 기록 없음';
+    value.append(element('small', 'training-detail', detail));
+    if (attempts) value.append(element('small', 'training-detail', `연습 ${days}일`));
+    period.append(label, value);
+    return period;
   }));
 
   const difference = previous.rate === null ? null : recent.rate - previous.rate;
-  $('training-goal-change').textContent = difference === null
-    ? '그전 14일에 기록이 쌓이면 달성률을 비교할 수 있습니다.'
-    : `달성률 차이 ${formatPercentagePoints(difference)}%p`;
+  const goalChange = $('training-goal-change');
+  if (difference === null) {
+    goalChange.textContent = '두 구간에 기록이 있으면 달성률 변화를 표시합니다.';
+  } else {
+    goalChange.replaceChildren(element('strong', '', `${formatPercentagePoints(difference)}%p`), ' 달성률 변화');
+  }
   $('training-interval').textContent = interval
     ? `95% 근사 신뢰구간 ${interval.map(formatPercentagePoints).join(' ~ ')}%p`
-    : `신뢰구간을 계산하려면 두 구간에 각각 ${minimumBootstrapDays}일 이상 연습 기록이 있고, 일별 달성률에 차이가 있어야 합니다.`;
+    : `구간별 연습 ${minimumBootstrapDays}일 이상과 일별 달성률 차이가 있을 때 신뢰구간을 표시합니다.`;
 
   $('training-superiority').textContent = superiority === null ? '—' : `${(superiority * 100).toFixed(1)}%`;
   $('training-superiority-note').textContent = superiority === null
@@ -462,8 +462,11 @@ function paintChart() {
   if (page !== 'stats' || $('stats-chart-panel').hidden || !stats) return;
   const count = chartRange.value ?? stats.count;
   const start = Math.max(0, stats.count - count);
-  drawChart($('chart'), $('chart-empty'), stats.times.slice(start), stats.ao5.slice(start), start);
-  $('chart-legend').hidden = $('chart').hidden;
+  const series = $('chart-series');
+  series.hidden = stats.count === 0;
+  const shown = series.querySelector('[aria-pressed="true"]').dataset.series;
+  drawChart($('chart'), $('chart-empty'), stats.times.slice(start), stats.ao5.slice(start), start, shown);
+  $('chart-unit').hidden = $('chart').hidden;
 }
 
 function renderRecords() {
@@ -895,6 +898,13 @@ $('stats-tabs').addEventListener('keydown', (event) => {
   const tab = statsTabs[destinations[event.key]];
   selectStatsTab(tab);
   tab.focus();
+});
+$('chart-series').addEventListener('click', (event) => {
+  const selected = event.target.closest('button[data-series]');
+  if (!selected || selected.getAttribute('aria-pressed') === 'true') return;
+  $('chart-series').querySelector('[aria-pressed="true"]').setAttribute('aria-pressed', 'false');
+  selected.setAttribute('aria-pressed', 'true');
+  paintChart();
 });
 new ResizeObserver(paintChart).observe($('chart-wrap'));
 window.addEventListener('hashchange', navigate);

@@ -1,9 +1,14 @@
-export function drawChart(canvas, empty, times, averages, startIndex) {
-  const valid = [...times, ...averages].filter(Number.isFinite);
+export function drawChart(canvas, empty, times, averages, startIndex, shown = 'both') {
+  const series = [
+    { key: 'records', label: '개별 기록', values: times, color: '--stats-chart-record', width: shown === 'both' ? 1.45 : 2.5 },
+    { key: 'average', label: '이동 Ao5', values: averages, color: '--stats-chart-average', width: 2.9 },
+  ].filter(({ key }) => shown === 'both' || shown === key);
+  const valid = series.flatMap(({ values }) => values.filter(Number.isFinite));
   empty.hidden = valid.length > 0;
   canvas.hidden = !valid.length;
   if (!valid.length) {
-    empty.textContent = times.length ? '이 범위에 완주 기록이 없습니다.' : '완주 기록이 없습니다.';
+    empty.textContent = !times.length ? '완주 기록이 없습니다.'
+      : shown === 'average' ? '이 범위에 계산된 이동 Ao5가 없습니다.' : '이 범위에 완주 기록이 없습니다.';
     return;
   }
 
@@ -18,17 +23,26 @@ export function drawChart(canvas, empty, times, averages, startIndex) {
   const min = valid.reduce((bound, time) => Math.min(bound, time), Infinity) / 100;
   const max = valid.reduce((bound, time) => Math.max(bound, time), -Infinity) / 100;
   const padding = Math.max((max - min) * .12, .55);
-  const low = Math.max(0, min - padding);
-  const high = max + padding;
-  const gridRows = 4;
-  const gridValues = Array.from({ length: gridRows + 1 }, (_, row) => low + (high - low) * row / gridRows);
-  const gridLabels = gridValues.map((value) => `${value.toFixed(high > 100 ? 0 : 1)}초`);
+  const paddedLow = Math.max(0, min - padding);
+  const paddedHigh = max + padding;
+  const rawStep = (paddedHigh - paddedLow) / 4;
+  const exponent = Math.floor(Math.log10(rawStep));
+  const magnitude = 10 ** exponent;
+  const multiple = [1, 2, 2.5, 5, 10].find((unit) => unit * magnitude >= rawStep);
+  const step = multiple * magnitude;
+  const firstTick = Math.floor(paddedLow / step);
+  const lastTick = Math.ceil(paddedHigh / step);
+  const low = firstTick * step;
+  const high = lastTick * step;
+  const decimals = Math.max(0, (multiple === 2.5 ? 1 : 0) - exponent);
+  const gridValues = Array.from({ length: lastTick - firstTick + 1 }, (_, row) => (firstTick + row) * step);
+  const gridLabels = gridValues.map((value) => value.toFixed(decimals));
   context.font = '600 13px system-ui, sans-serif';
-  const left = Math.ceil(Math.max(...gridLabels.map((label) => context.measureText(label).width))) + 12;
+  const left = Math.ceil(Math.max(...gridLabels.map((label) => context.measureText(label).width))) + 21;
   const lastRecordLabel = String(startIndex + times.length);
-  const right = width - Math.max(16, Math.ceil(context.measureText(lastRecordLabel).width / 2) + 6);
-  const top = 19;
-  const bottom = height - 36;
+  const right = width - Math.max(19, Math.ceil(context.measureText(lastRecordLabel).width / 2) + 9);
+  const top = 14;
+  const bottom = height - 34;
   const x = (index) => times.length === 1 ? (left + right) / 2 : left + index / (times.length - 1) * (right - left);
   const y = (seconds) => bottom - (seconds - low) / (high - low) * (bottom - top);
   const isolatedHalfWidth = Math.min(4, (right - left) / Math.max(1, times.length - 1) / 3);
@@ -55,9 +69,9 @@ export function drawChart(canvas, empty, times, averages, startIndex) {
     context.fillText(String(startIndex + index + 1), x(index), bottom + 19);
   }
   context.lineJoin = 'round';
-  plot(times, palette.getPropertyValue('--stats-chart-record').trim(), 2.4);
-  plot(averages, palette.getPropertyValue('--stats-chart-average').trim(), 2.8);
-  canvas.setAttribute('aria-label', `${startIndex + 1}~${startIndex + times.length}번째 연습 기록 그래프. 개별 기록과 이동 Ao5, 단위 초.`);
+  series.forEach(({ values, color, width }) => plot(values, palette.getPropertyValue(color).trim(), width));
+  const labels = series.map(({ label }) => label).join('과 ');
+  canvas.setAttribute('aria-label', `${startIndex + 1}~${startIndex + times.length}번째 연습 기록 그래프. ${labels}, 단위 초.`);
 
   function plot(values, color, lineWidth) {
     context.strokeStyle = color;
