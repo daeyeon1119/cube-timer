@@ -11,8 +11,8 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-  <link rel="stylesheet" href="./styles.css?v=8">
-  <script type="module" src="./app.mjs?v=8"></script>
+  <link rel="stylesheet" href="./styles.css?v=9">
+  <script type="module" src="./app.mjs?v=9"></script>
 </head>
 <body>
   <header class="site-header">
@@ -118,6 +118,26 @@
       </section>
     </section>
   </main>
+
+  <dialog id="round-dialog" aria-labelledby="round-dialog-title">
+    <header class="dialog-head">
+      <h2 id="round-dialog-title" tabindex="-1" autofocus></h2>
+    </header>
+    <dl class="round-average">
+      <dt id="round-average-label"></dt>
+      <dd class="record-time" id="round-average"></dd>
+    </dl>
+    <dl class="analysis-list">
+      <div><dt>최고 기록</dt><dd id="round-best"></dd></div>
+      <div><dt>최저 기록</dt><dd id="round-worst"></dd></div>
+      <div><dt>완주 평균</dt><dd id="round-mean"></dd></div>
+      <div><dt>DNF</dt><dd id="round-dnf"></dd></div>
+    </dl>
+    <ol class="round-attempts" id="round-attempts" aria-label="시도별 기록" tabindex="0"></ol>
+    <form class="round-actions" method="dialog">
+      <button class="button">확인</button>
+    </form>
+  </dialog>
 
   <dialog id="record-dialog">
     <header class="dialog-head">

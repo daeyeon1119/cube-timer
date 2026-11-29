@@ -142,6 +142,35 @@ function renderRound() {
     ? `Ao${size} ${formatTime(trimmedAverage(shown.map(resultOf)))}` : '';
 }
 
+function showRoundResults(group) {
+  const { times, best, mean, dnf } = summarize(group);
+  const average = trimmedAverage(times);
+  const ranked = times.map((time, index) => ({ time, index })).sort((a, b) => a.time - b.time);
+  const fastest = ranked[0];
+  const slowest = ranked.at(-1);
+  $('round-dialog-title').textContent = `${group.length}회 세트 결과`;
+  $('round-average-label').textContent = `Ao${group.length}`;
+  $('round-average').textContent = formatTime(average);
+  $('round-average').dataset.dnf = String(average === Infinity);
+  $('round-best').textContent = formatTime(best);
+  $('round-worst').textContent = formatTime(slowest.time);
+  $('round-mean').textContent = formatTime(mean);
+  $('round-dnf').textContent = `${dnf}회`;
+  const attempts = $('round-attempts');
+  attempts.replaceChildren(...group.map((record, index) => {
+    const item = element('li');
+    const row = element('div', 'round-attempt');
+    row.append(timeNode(record));
+    if (index === fastest.index || index === slowest.index) {
+      row.append(element('span', 'muted', '평균 제외'));
+    }
+    item.append(row);
+    return item;
+  }));
+  $('round-dialog').showModal();
+  attempts.scrollTop = 0;
+}
+
 function renderHistory() {
   const visible = filteredRecords($('history-mode').value);
   const history = $('history');
@@ -509,6 +538,10 @@ function finishAttempt(centiseconds, inspection, penalty = 'ok') {
       : `${formatTime(result)} 기록 저장${inspection === 'plus2' ? ' · 인스펙션 +2초' : ''}`;
   if (hasUnsavedRecords) notifySave(detail);
   else $('solve-announcement').textContent = detail;
+  if (size > 1) {
+    const group = currentRound(records, record.mode);
+    if (group.length === size) showRoundResults(group);
+  }
 }
 
 function pressDown(input) {
@@ -552,6 +585,7 @@ surface.addEventListener('click', (event) => {
 document.addEventListener('keydown', (event) => {
   if (page !== 'timer' || document.querySelector('dialog[open]') || event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.code === 'Escape' && phase !== 'idle') {
+    event.preventDefault();
     const isRunning = phase === 'running';
     finishAttempt(isRunning ? Math.floor((performance.now() - solveStarted) / 10) : 0,
       isRunning ? inspectionTiming : inspectionPenalty(performance.now() - inspectionStarted), 'dnf');
